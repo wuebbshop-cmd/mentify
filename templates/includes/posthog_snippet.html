@@ -17,16 +17,17 @@ Exposes window.mentifyTrack(eventName, props) globally (safe no-op when unconfig
   (function() {
     var phKey = "{{ POSTHOG_API_KEY|escapejs }}";
     var phHost = "{{ POSTHOG_HOST|default:'https://us.i.posthog.com'|escapejs }}";
-    var assetHost = phHost.replace('://us.i.posthog.com', '://us-assets.i.posthog.com').replace('://eu.i.posthog.com', '://eu-assets.i.posthog.com');
+    var uiHost = phHost.replace('://us.i.posthog.com', '://us.posthog.com').replace('://eu.i.posthog.com', '://eu.posthog.com');
 
     var s = document.createElement('script');
     s.type = 'text/javascript';
     s.async = true;
-    s.src = assetHost + '/static/array.js';
+    s.src = '/ph-ingest/static/array.js';
     s.onload = function() {
       if (!window.posthog || typeof window.posthog.init !== 'function') return;
       window.posthog.init(phKey, {
-        api_host: phHost,
+        api_host: '/ph-ingest',
+        ui_host: uiHost,
         person_profiles: 'identified_only',
         autocapture: true,
         capture_pageview: true,

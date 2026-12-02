@@ -12,6 +12,7 @@ from accounts.sitemap_views import sitemap, robots_txt, llms_txt
 from services.cdn_views import assets_proxy, github_asset_proxy
 from services.cloudflare_views import cloudflare_asset_proxy
 from services.chat_views import chatbot_api_view
+from services.posthog_proxy import posthog_proxy_view
 from accounts.views import contact_page, privacy_policy, terms_of_service, cookie_policy
 from prep.internal_views import internal_ingest_document_api, internal_worker_health_api
 import os
@@ -123,6 +124,9 @@ urlpatterns = [
 
     # Mentify AI Customer Service Chatbot API
     path("api/chat/", chatbot_api_view, name="chatbot_api"),
+
+    # First-party PostHog reverse proxy (ad-blocker resistant, non-blocking)
+    path("ph-ingest/<path:path>", posthog_proxy_view, name="posthog_proxy"),
 
     # Browser tab icon fallback. Most pages also declare the favicon in base.html.
     path("favicon.ico", favicon, name="favicon"),
