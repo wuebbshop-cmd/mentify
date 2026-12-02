@@ -2366,6 +2366,12 @@
       </div>
     </div>
 
+    <!-- Highlight-to-Ask Discoverability Tip -->
+    <div id="notes-highlight-tip" style="margin-bottom: 14px; padding: 8px 12px; border-radius: 8px; background: rgba(15, 118, 110, 0.06); border: 1px solid rgba(15, 118, 110, 0.18); font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
+      <svg width="15" height="15" fill="none" stroke="var(--green)" viewBox="0 0 24 24" style="flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <span><strong style="color: var(--text);">Tip:</strong> Highlight any formula or paragraph below to ask the <strong>AI Tutor</strong> to explain it.</span>
+    </div>
+
     <!-- Rendered Markdown + KaTeX Container -->
     <div id="notes-body" class="markdown-rendered">
       <!-- Injected client-side with parsed markdown and KaTeX -->
@@ -2588,6 +2594,10 @@
           <button type="button" class="btn btn-sm" style="background: var(--green); color: #fff; border: 1px solid var(--green);" onclick="deriveR1Proof('{{ q.id }}', '{{ topic.course_code }}', '{{ topic.display_title|default:topic.title }}')">
             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="vertical-align: middle; margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             View Step-by-Step Proof &amp; Solution
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" style="border-color: var(--green); color: var(--green);" onclick="askPastQuestionWithAI('{{ q.id }}')">
+            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="vertical-align: middle; margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Ask AI Tutor
           </button>
           {% endif %}
         </div>
@@ -3422,7 +3432,23 @@
     });
   }
 
+  window.askPastQuestionWithAI = function(qId) {
+    const qEl = document.getElementById('auth-q-content-' + qId);
+    const text = qEl ? (qEl.innerText || qEl.textContent || '').trim() : '';
+    if (window.mentifyTrack) {
+      mentifyTrack('past_question_ask_ai_clicked', { question_id: qId, topic_id: '{{ topic.id }}' });
+    }
+    if (text && typeof window.askTutorWithExcerpt === 'function') {
+      window.askTutorWithExcerpt(text.slice(0, 600));
+    } else if (typeof window.triggerTopicTutorPrompt === 'function') {
+      window.triggerTopicTutorPrompt('Walk me through Question ' + qId + ' step-by-step.');
+    }
+  };
+
   window.triggerTopicTutorPrompt = function(promptText) {
+    if (window.mentifyTrack) {
+      mentifyTrack('ai_tutor_starter_chip_clicked', { prompt: promptText, topic_id: '{{ topic.id }}' });
+    }
     const input = document.getElementById('topic-tutor-input');
     if (!input) return;
     input.value = promptText;
@@ -3436,6 +3462,9 @@
   async function submitTopicTutorMessage(event) {
     event.preventDefault();
     if (topicTutorSending) return;
+    if (window.mentifyTrack) {
+      mentifyTrack('ai_tutor_prompt_sent', { topic_id: '{{ topic.id }}' });
+    }
     const form = document.getElementById('topic-tutor-form');
     const input = document.getElementById('topic-tutor-input');
     const send = document.getElementById('topic-tutor-send');
@@ -4423,6 +4452,18 @@
     if (tutorForm) {
       tutorForm.addEventListener('submit', submitTopicTutorMessage);
     }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('open_tutor') === '1') {
+        const tutorInput = document.getElementById('topic-tutor-input');
+        if (tutorInput) {
+          setTimeout(function() {
+            tutorInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            tutorInput.focus();
+          }, 300);
+        }
+      }
+    } catch (e) {}
     const tutorErrorDismiss = document.getElementById('topic-tutor-error-dismiss');
     if (tutorErrorDismiss) tutorErrorDismiss.addEventListener('click', clearTopicTutorError);
     const tutorInput = document.getElementById('topic-tutor-input');

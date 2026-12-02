@@ -1,0 +1,51 @@
+{% comment %}
+PostHog Product Analytics Snippet.
+Loads only when POSTHOG_API_KEY is configured in environment/settings.
+Exposes window.mentifyTrack(eventName, props) globally (safe no-op when unconfigured).
+{% endcomment %}
+<script>
+  window.mentifyTrack = function(eventName, props) {
+    try {
+      if (window.posthog && typeof window.posthog.capture === 'function') {
+        window.posthog.capture(eventName, props || {});
+      }
+    } catch (e) {}
+  };
+</script>
+{% if POSTHOG_API_KEY %}
+<script>
+  (function() {
+    var phKey = "{{ POSTHOG_API_KEY|escapejs }}";
+    var phHost = "{{ POSTHOG_HOST|default:'https://us.i.posthog.com'|escapejs }}";
+    var assetHost = phHost.replace('://us.i.posthog.com', '://us-assets.i.posthog.com').replace('://eu.i.posthog.com', '://eu-assets.i.posthog.com');
+
+    var s = document.createElement('script');
+    s.type = 'text/javascript';
+    s.async = true;
+    s.src = assetHost + '/static/array.js';
+    s.onload = function() {
+      if (!window.posthog || typeof window.posthog.init !== 'function') return;
+      window.posthog.init(phKey, {
+        api_host: phHost,
+        person_profiles: 'identified_only',
+        autocapture: true,
+        capture_pageview: true,
+        capture_pageleave: true
+      });
+      {% if request.user.is_authenticated %}
+      window.posthog.identify("{{ request.user.id }}", {
+        email: "{{ request.user.email|default:''|escapejs }}",
+        role: "{{ request.user.role|default:'learner'|escapejs }}",
+        plan: "{{ user_plan_badge.plan|default:'free'|escapejs }}"
+      });
+      {% endif %}
+    };
+    var first = document.getElementsByTagName('script')[0];
+    if (first && first.parentNode) {
+      first.parentNode.insertBefore(s, first);
+    } else {
+      document.head.appendChild(s);
+    }
+  })();
+</script>
+{% endif %}

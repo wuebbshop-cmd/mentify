@@ -900,6 +900,22 @@
   </div>
   {% endif %}
 
+  <!-- MentifyAI Course Banner -->
+  <div id="course-mentify-ai-banner" style="margin-bottom: 20px; padding: 12px 16px; border-radius: var(--radius-md); background: linear-gradient(135deg, rgba(15, 118, 110, 0.08), rgba(15, 118, 110, 0.02)); border: 1px solid rgba(15, 118, 110, 0.22); display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 10px; min-width: 220px; flex: 1;">
+      <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(15, 118, 110, 0.14); color: var(--green); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </div>
+      <div style="font-size: 0.84rem; color: var(--text); line-height: 1.4;">
+        <strong>Stuck on a {{ course.code }} past paper question?</strong>
+        <span style="color: var(--text-muted);">Snap a photo or paste any problem into MentifyAI for step-by-step solutions (from 1 credit).</span>
+      </div>
+    </div>
+    <a href="{% url 'prep:snap_tutor' %}" class="btn btn-outline btn-sm" style="border-color: var(--green); color: var(--green); font-weight: 700; white-space: nowrap;" onclick="if(window.mentifyTrack) mentifyTrack('course_mentify_ai_cta_clicked', { course: '{{ course.code|escapejs }}' });">
+      Ask MentifyAI &rarr;
+    </a>
+  </div>
+
   <!-- Syllabus Topics Section Header + Search -->
   <div class="cd-toolbar">
     <div>
@@ -993,6 +1009,16 @@
             </span>
             <span class="unit-resource-count">AI</span>
           </a>
+
+          <a href="{% url 'prep:topic_study' topic_id=t.id %}?tab=notes&open_tutor=1" class="unit-resource-link" onclick="if(window.mentifyTrack) mentifyTrack('unit_ask_ai_clicked', { course: '{{ course.code|escapejs }}', topic: '{{ t.title|escapejs }}' });">
+            <span class="unit-resource-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span>Solve with AI Tutor</span>
+            </span>
+            <span class="unit-resource-count" style="color: var(--green);">Chat</span>
+          </a>
         </div>
 
         <a href="{% url 'prep:topic_study' topic_id=t.id %}?tab=notes{% if t.preferred_level %}&level={{ t.preferred_level }}{% endif %}" class="btn btn-primary btn-sm unit-study-cta">
@@ -1041,9 +1067,42 @@
 <!-- Toast notification element -->
 <div id="course-pack-toast" class="course-pdf-pack-toast" role="status" aria-live="polite"></div>
 
+<!-- Post-download MentifyAI prompt card -->
+<div id="course-post-download-ai-prompt" style="display: none; position: fixed; bottom: 24px; right: 24px; z-index: 950; max-width: 360px; width: calc(100vw - 32px); background: var(--surface, #ffffff); border: 1px solid rgba(15, 118, 110, 0.35); border-radius: 12px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);" role="dialog" aria-label="MentifyAI Tip">
+  <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
+    <div style="font-size: 0.85rem; line-height: 1.45; color: var(--text);">
+      <strong style="display: block; margin-bottom: 4px; color: var(--green);">Downloaded your PDFs?</strong>
+      Stuck on a past paper question? Snap or paste it into <strong>MentifyAI</strong> for a step-by-step solution.
+    </div>
+    <button type="button" onclick="dismissPostDownloadAiPrompt()" aria-label="Dismiss" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.15rem; line-height: 1; cursor: pointer; padding: 2px 4px;">&times;</button>
+  </div>
+  <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px;">
+    <a href="{% url 'prep:snap_tutor' %}" class="btn btn-primary btn-sm" onclick="if(window.mentifyTrack) mentifyTrack('post_download_ai_cta_clicked', { course: '{{ course.code|escapejs }}' });" style="font-size: 0.8rem;">
+      Solve with MentifyAI &rarr;
+    </a>
+    <span style="font-size: 0.72rem; color: var(--text-muted);">From 1 credit</span>
+  </div>
+</div>
+
 <script>
+  function showPostDownloadAiPrompt() {
+    var box = document.getElementById('course-post-download-ai-prompt');
+    if (!box) return;
+    box.style.display = 'block';
+    clearTimeout(box._autoHide);
+    box._autoHide = setTimeout(function() { box.style.display = 'none'; }, 16000);
+  }
+
+  function dismissPostDownloadAiPrompt() {
+    var box = document.getElementById('course-post-download-ai-prompt');
+    if (box) box.style.display = 'none';
+  }
+
   /* ── PDF Pack download: spinner + toast feedback ── */
   function handleCoursePackDownload(btn, e) {
+    if (window.mentifyTrack) {
+      mentifyTrack('pdf_pack_downloaded', { course: '{{ course.code|escapejs }}' });
+    }
     var textEl = btn.querySelector('.course-pdf-pack-text');
     var iconWrap = btn.querySelector('.course-pdf-pack-icon-wrap');
     if (textEl) textEl.textContent = 'Packaging PDFs…';
@@ -1053,11 +1112,16 @@
       if (textEl) textEl.textContent = 'Download PDF Pack';
       if (iconWrap) iconWrap.innerHTML = '<svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:var(--green);"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>';
       showPackToast('✅ Download started — check your Downloads folder.', 4000);
+      showPostDownloadAiPrompt();
     }, 2500);
   }
 
   function handleDocumentDownload(title) {
+    if (window.mentifyTrack) {
+      mentifyTrack('pdf_document_downloaded', { course: '{{ course.code|escapejs }}', title: title });
+    }
     showPackToast('⬇️ Downloading: ' + title, 4000);
+    setTimeout(showPostDownloadAiPrompt, 1200);
   }
 
   function showPackToast(msg, duration) {

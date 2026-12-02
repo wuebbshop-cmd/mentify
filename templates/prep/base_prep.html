@@ -77,6 +77,7 @@
 
   <!-- Unified Prep Markdown & KaTeX Engine (MUST come after Mermaid, Chart.js, SmilesDrawer) -->
   <script src="{% static 'js/prep-renderer.js' %}?v=20261125_v22_table_fix"></script>
+  {% include 'includes/posthog_snippet.html' %}
 
   <script>
     if (localStorage.getItem('theme') === 'dark') {

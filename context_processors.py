@@ -101,6 +101,8 @@ def site_context(request):
         "PLATFORM_NAME": getattr(settings, "PLATFORM_NAME", "Mentify"),
         "PAYSTACK_PUBLIC_KEY": getattr(settings, "PAYSTACK_PUBLIC_KEY", ""),
         "SUPPORT_EMAIL": getattr(settings, "SUPPORT_EMAIL", "mentify@mlaudit.info"),
+        "POSTHOG_API_KEY": getattr(settings, "POSTHOG_API_KEY", ""),
+        "POSTHOG_HOST": getattr(settings, "POSTHOG_HOST", "https://us.i.posthog.com"),
         "user_plan_badge": get_user_plan_badge(user),
         "user_credits": get_user_credits(user),
     }

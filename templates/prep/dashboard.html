@@ -506,6 +506,26 @@
     </a>
   </div>
 
+    <!-- 2b. MentifyAI Spotlight Card -->
+  <div id="ws-mentify-ai-spotlight" style="margin-bottom: 24px; padding: 14px 18px; border-radius: var(--radius); background: linear-gradient(135deg, rgba(15, 118, 110, 0.08), rgba(15, 118, 110, 0.02)); border: 1px solid rgba(15, 118, 110, 0.24); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 12px; min-width: 240px; flex: 1;">
+      <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(15, 118, 110, 0.14); color: var(--green); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </div>
+      <div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <strong style="font-size: 0.94rem; color: var(--text);">Ask MentifyAI — Snap a Question or Upload a Photo</strong>
+          <span style="font-size: 0.72rem; font-weight: 700; color: var(--green); background: rgba(15, 118, 110, 0.12); border: 1px solid rgba(15, 118, 110, 0.25); padding: 2px 8px; border-radius: 999px;">From 1 credit / reply</span>
+        </div>
+        <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 2px;">
+          Stuck on a past paper or assignment? Snap a photo or paste any question for instant step-by-step proofs.
+        </div>
+      </div>
+    </div>
+    <a href="{% url 'prep:snap_tutor' %}" class="ws-upload-btn" onclick="if(window.mentifyTrack) mentifyTrack('dashboard_mentify_ai_cta_clicked');" style="flex-shrink: 0;">
+      <span>Try MentifyAI &rarr;</span>
+    </a>
+  </div>
   {% if due_spaced_cards %}
   <!-- Daily Spaced Repetition Revision Deck (FSRS) -->
   <section style="margin-bottom: 28px;">

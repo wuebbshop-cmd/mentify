@@ -960,8 +960,8 @@
       <div id="snap-messages" class="topic-tutor-messages" aria-live="polite">
         <div class="topic-tutor-message assistant">
           <strong>👋 Welcome to MentifyAI!</strong>
-          <p style="margin-top:6px;">Type any question or concept you need help with, or attach a photo of a homework problem or worksheet.</p>
-          <p style="margin-top:4px;font-size:0.84rem;color:var(--text-secondary);">Your explanations are strictly calibrated to your selected <strong>Education Level</strong> and <strong>Subject</strong> — providing step-by-step guidance tailored to your curriculum.</p>
+          <p style="margin-top:6px;">Type any question or concept you need help with, or attach a photo of a homework problem or past paper.</p>
+          <p style="margin-top:4px;font-size:0.84rem;color:var(--text-secondary);">Your explanations are calibrated to your selected <strong>Education Level</strong> and <strong>Subject</strong>. <span style="color:var(--green);font-weight:600;">From 1 credit per reply — no charge until you send.</span></p>
         </div>
       </div>
 
@@ -979,6 +979,22 @@
 
         <!-- Upload Preview Chips -->
         <div id="snap-file-list" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;"></div>
+
+        <!-- Starter Prompt Chips -->
+        <div id="snap-quick-prompts" class="topic-tutor-quick-prompts" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;">
+          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:4px 10px;border-radius:14px;white-space:nowrap;background:var(--surface);border-color:var(--border);color:var(--text);display:inline-flex;align-items:center;gap:6px;" onclick="triggerSnapPrompt('Solve a past paper question step-by-step for me')">
+            <span>Solve a past paper question</span>
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:4px 10px;border-radius:14px;white-space:nowrap;background:var(--surface);border-color:var(--border);color:var(--text);display:inline-flex;align-items:center;gap:6px;" onclick="triggerSnapPrompt('Explain a topic simply like I am new to it')">
+            <span>Explain a topic simply</span>
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:4px 10px;border-radius:14px;white-space:nowrap;background:var(--surface);border-color:var(--border);color:var(--text);display:inline-flex;align-items:center;gap:6px;" onclick="triggerSnapPrompt('Quiz me with 5 exam-style questions and check my answers')">
+            <span>Quiz me (5 questions)</span>
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" style="font-size:0.75rem;padding:4px 10px;border-radius:14px;white-space:nowrap;background:rgba(15,118,110,0.08);border-color:rgba(15,118,110,0.3);color:var(--green);display:inline-flex;align-items:center;gap:6px;" onclick="if(window.mentifyTrack) mentifyTrack('mentify_ai_photo_chip_clicked'); document.getElementById('snap-file-input').click();">
+            <span>📷 Snap / Upload question</span>
+          </button>
+        </div>
 
         <div class="topic-tutor-composer-bar">
           <!-- Hidden File Inputs -->
@@ -1559,11 +1575,33 @@
       });
   }
 
+  // Handle Starter Prompt Chip Click
+  window.triggerSnapPrompt = function(promptText) {
+    if (!input) return;
+    if (window.mentifyTrack) {
+      mentifyTrack('mentify_ai_starter_chip_clicked', { prompt: promptText });
+    }
+    input.value = promptText;
+    input.focus();
+    if (form && typeof form.requestSubmit === 'function') {
+      form.requestSubmit();
+    } else if (form) {
+      form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    }
+  };
+
   // Handle Form Submission
   if (form) {
     form.addEventListener('submit', function(e) {
       e.preventDefault();
       if (isSending) return;
+      if (window.mentifyTrack) {
+        mentifyTrack('mentify_ai_prompt_sent', {
+          has_attachments: attachedFiles.length > 0,
+          level: levelSelect ? levelSelect.value : '',
+          subject: subjectSelect ? subjectSelect.value : ''
+        });
+      }
 
       let userText = input ? input.value.trim() : '';
       const quotedText = snapQuotedContext || '';
