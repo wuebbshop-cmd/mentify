@@ -3,7 +3,7 @@ from django import forms
 from django.contrib import admin
 from django.conf import settings
 
-from .models import Course, Cohort, Enrollment
+from .models import Course, Cohort, Enrollment, CohortApplication, Certificate
 from services.github_service import GitHubService, normalize_asset_reference
 
 
@@ -82,3 +82,19 @@ class EnrollmentAdmin(admin.ModelAdmin):
     list_filter = ["status"]
     search_fields = ["learner__email", "cohort__name", "cohort__course__title"]
     raw_id_fields = ["learner", "cohort"]
+
+
+@admin.register(CohortApplication)
+class CohortApplicationAdmin(admin.ModelAdmin):
+    list_display = ["applicant_name", "email", "cohort", "has_laptop_internet", "status", "created_at"]
+    list_filter = ["status", "has_laptop_internet", "cohort__course"]
+    search_fields = ["applicant_name", "email", "phone", "cohort__name"]
+
+
+@admin.register(Certificate)
+class CertificateAdmin(admin.ModelAdmin):
+    list_display = ["certificate_id", "recipient_name", "course_title", "cohort_name", "issued_at", "is_revoked"]
+    list_filter = ["is_revoked", "issued_at"]
+    search_fields = ["certificate_id", "recipient_name", "course_title", "enrollment__learner__email"]
+    readonly_fields = ["certificate_id", "issued_at"]
+    raw_id_fields = ["enrollment"]

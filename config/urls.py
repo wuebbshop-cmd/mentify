@@ -14,6 +14,7 @@ from services.cloudflare_views import cloudflare_asset_proxy
 from services.chat_views import chatbot_api_view
 from services.posthog_proxy import posthog_proxy_view
 from accounts.views import contact_page, privacy_policy, terms_of_service, cookie_policy
+from courses.views import verify_certificate_lookup, verify_certificate_detail
 from prep.internal_views import internal_ingest_document_api, internal_worker_health_api
 import os
 
@@ -178,6 +179,10 @@ urlpatterns = [
 
     # Courses (browsing / enrollment)
     path("courses/", include("courses.urls")),
+
+    # Public Certificate Verification (QR codes & Certificate IDs)
+    path("verify/", verify_certificate_lookup, name="verify_certificate_lookup"),
+    path("verify/<str:certificate_id>/", verify_certificate_detail, name="verify_certificate_detail"),
 
     # Content (lessons / resources)
     path("content/", include("content.urls")),

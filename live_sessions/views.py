@@ -157,10 +157,12 @@ def cancel_session(request, session_id):
 @login_required
 @role_required("learner")
 def learner_sessions(request, cohort_id):
-    """Learner views all sessions for an enrolled cohort."""
-    from courses.models import Enrollment
-    enrollment = get_object_or_404(Enrollment, learner=request.user, cohort_id=cohort_id, status="active")
-    cohort = enrollment.cohort
+    """Learner (or admin / cohort tutor) views all sessions for a cohort."""
+    from courses.models import Cohort, Enrollment
+    cohort = get_object_or_404(Cohort, id=cohort_id)
+    if not (request.user.is_admin or (request.user.is_tutor and cohort.tutor_id == request.user.id)):
+        enrollment = get_object_or_404(Enrollment, learner=request.user, cohort_id=cohort_id, status="active")
+        cohort = enrollment.cohort
 
     now = timezone.now()
     upcoming = LiveSession.objects.filter(

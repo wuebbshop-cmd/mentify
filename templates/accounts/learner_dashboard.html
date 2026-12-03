@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static storage_urls %}
 
 {% block title %}My Dashboard{% endblock %}
 
@@ -193,8 +194,10 @@
       <div class="grid grid-auto">
         {% for enrollment in enrollments %}
         <div class="course-card">
-          <div class="card-cover" style="display: flex; align-items: center; justify-content: center; background: #efe2d0; color: var(--green); font-weight: bold; font-size: 1rem;">
-            {% if enrollment.cohort.course.track == 'tech' %}
+          <div class="card-cover{% if enrollment.cohort.course.cover_image_url %} has-image{% endif %}" style="display: flex; align-items: center; justify-content: center; background: #efe2d0; color: var(--green); font-weight: bold; font-size: 1rem;">
+            {% if enrollment.cohort.course.cover_image_url %}
+              <img src="{{ enrollment.cohort.course.cover_image_url|public_asset_url }}" alt="{{ enrollment.cohort.course.title }}" loading="lazy">
+            {% elif enrollment.cohort.course.track == 'tech' %}
               TECH TRACK
             {% elif enrollment.cohort.course.track == 'cbc' %}
               ACADEMIA
@@ -209,12 +212,15 @@
             <h4>{{ enrollment.cohort.course.title }}</h4>
             <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">{{ enrollment.cohort.name }}</p>
           </div>
-          <div class="card-footer">
+          <div class="card-footer" style="flex-wrap: wrap; gap: 6px;">
             <a href="{% url 'content:cohort_lessons' cohort_id=enrollment.cohort.id %}" class="btn btn-primary btn-sm">
               View Lessons
             </a>
             <a href="{% url 'sessions:learner_sessions' cohort_id=enrollment.cohort.id %}" class="btn btn-ghost btn-sm">
               Sessions
+            </a>
+            <a href="{% url 'courses:cohort_detail' cohort_id=enrollment.cohort.id %}" class="btn btn-outline btn-sm">
+              Readiness &amp; Certificate
             </a>
           </div>
         </div>

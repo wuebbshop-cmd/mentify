@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load storage_urls %}
+{% load static storage_urls %}
 
 {% block title %}{{ course.title }}{% endblock %}
 
@@ -56,23 +56,162 @@
     <!-- Main Column -->
     <div>
       {% if course.cover_image_url %}
-      <div class="course-detail-banner mb-lg" style="border-radius: var(--radius-lg); overflow: hidden; max-height: 420px; border: 1px solid var(--border);">
-        <img src="{{ course.cover_image_url|public_asset_url }}" alt="{{ course.title }} cover image" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+      <div class="course-detail-banner mb-lg">
+        <img src="{{ course.cover_image_url|public_asset_url }}" alt="{{ course.title }} cover image">
       </div>
       {% endif %}
 
       <div style="margin-bottom: 24px;">
-        <span class="badge badge-{{ course.track }} mb-sm">{{ course.get_track_display }}</span>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+          <span class="badge badge-{{ course.track }}">{{ course.get_track_display }}</span>
+          {% if course.duration_label %}
+          <span class="badge badge-accent">{{ course.duration_label }}</span>
+          {% endif %}
+          {% if course.delivery_mode %}
+          <span class="badge badge-accent">{{ course.delivery_mode }}</span>
+          {% endif %}
+        </div>
         <h1 style="margin-bottom: 8px; font-size: 2rem; font-weight: 800;">{{ course.title }}</h1>
+        {% if course.target_role %}
+        <div style="font-size: 0.96rem; font-weight: 700; color: var(--green); margin-bottom: 6px;">
+          Career Outcome: {{ course.target_role }}
+        </div>
+        {% endif %}
         <div style="font-size: 0.9rem; color: var(--text-muted);">
           Subject Area: <strong>{{ course.subject_area }}</strong>
         </div>
+        {% if course.tools_stack %}
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px;">
+          {% for tool in course.tools_stack %}
+          <span style="font-size: 0.76rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--bg-surface, var(--surface)); border: 1px solid var(--border); color: var(--text);">{{ tool }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
       </div>
 
       <!-- About Course -->
       <div style="margin-bottom: 2rem;">
-        <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.75rem;">About This Course</h3>
+        <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.75rem;">About This Programme</h3>
         <p style="white-space: pre-wrap; font-size: 0.95rem; color: var(--text-muted); line-height: 1.7; margin: 0;">{{ course.description }}</p>
+      </div>
+
+      <!-- Baseline Prerequisites & Tools Needed -->
+      {% if course.prerequisites %}
+      <div id="course-prerequisites" style="margin-bottom: 2.25rem; padding: 18px 20px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-surface, var(--surface));">
+        <h3 style="font-size: 1.1rem; font-weight: 700; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; color: var(--text);">
+          <svg width="18" height="18" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+          Baseline Prerequisites &amp; Tools Needed
+        </h3>
+        <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; color: var(--text-muted); line-height: 1.55;">
+          {% for req in course.prerequisites %}
+          <li>{{ req }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <!-- Full Public Curriculum & Milestone Projects (No Paywall) -->
+      {% if course.curriculum_modules %}
+      <div id="public-curriculum" style="margin-bottom: 2.5rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 1rem;">
+          <div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; margin: 0;">Full Curriculum &amp; Milestone Projects</h3>
+            <p style="font-size: 0.84rem; color: var(--text-muted); margin: 4px 0 0;">
+              Everything you will learn and build—completely transparent before you enroll.
+            </p>
+          </div>
+          <span class="badge badge-accent">{{ course.curriculum_modules|length }} Modules</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          {% for mod in course.curriculum_modules %}
+          <div class="card" style="padding: 18px 20px; border: 1px solid var(--border); background: var(--bg-surface, var(--surface));">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;">
+              <span style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--green);">
+                {{ mod.week|default:"Module" }}
+              </span>
+            </div>
+            <h4 style="margin: 0 0 6px; font-size: 1.05rem; font-weight: 700; color: var(--text);">{{ mod.title }}</h4>
+            {% if mod.summary %}
+            <p style="margin: 0 0 12px; font-size: 0.88rem; color: var(--text-muted); line-height: 1.55;">{{ mod.summary }}</p>
+            {% endif %}
+
+            {% if mod.topics %}
+            <div style="margin-bottom: 12px;">
+              <div style="font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 6px;">
+                Topics Covered
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                {% for topic_item in mod.topics %}
+                <span style="font-size: 0.78rem; padding: 3px 9px; border-radius: 6px; background: var(--white, #fff); border: 1px solid var(--border); color: var(--text);">{{ topic_item }}</span>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            {% if mod.milestone_project %}
+            <div style="padding: 10px 12px; border-radius: 8px; background: rgba(15, 118, 110, 0.07); border: 1px solid rgba(15, 118, 110, 0.22); font-size: 0.84rem; color: var(--text);">
+              <strong style="color: var(--green);">Milestone Project You Will Build:</strong>
+              <span>{{ mod.milestone_project }}</span>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Per-Course Verifiable Certificate Preview -->
+      <div id="course-certificate-preview" style="margin-bottom: 2.5rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 1rem;">
+          <div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; margin: 0;">Verifiable Certificate Preview</h3>
+          </div>
+          <a href="{% url 'verify_certificate_lookup' %}" class="btn btn-outline btn-sm">Verify a Certificate &rarr;</a>
+        </div>
+
+        <div style="border: 2px solid #0f766e; border-radius: 14px; padding: 22px 24px; background: #f8fafc; color: #0f172a; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid #cbd5e1; padding-bottom: 12px; margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <img src="{% static 'images/logo.png' %}" alt="Mentify Logo" style="width: 34px; height: 34px; object-fit: contain;">
+              <div>
+                <div style="font-size: 0.85rem; font-weight: 800; color: #0f766e; letter-spacing: 0.03em;">MENTIFY TECH &amp; ENGINEERING SCHOOL</div>
+                <div style="font-size: 0.72rem; color: #475569;">Verified Programme Credential (Sample Preview)</div>
+              </div>
+            </div>
+            <span style="font-size: 0.7rem; font-weight: 800; background: #0f766e; color: #ffffff; padding: 4px 10px; border-radius: 999px;">VERIFIED SAMPLE</span>
+          </div>
+
+          <div style="text-align: center; padding: 8px 0 14px;">
+            <div style="font-size: 0.74rem; font-weight: 700; letter-spacing: 0.1em; color: #64748b;">CERTIFICATE OF COMPLETION</div>
+            <div style="font-size: 0.85rem; color: #475569; margin-top: 6px;">This certifies that</div>
+            <div style="font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 4px 0; border-bottom: 2px solid #0f766e; display: inline-block; padding: 0 18px 3px;">
+              Your Full Name
+            </div>
+            <div style="font-size: 0.84rem; color: #475569; margin-top: 8px;">has successfully completed all milestone projects and assessments in</div>
+            <div style="font-size: 1.15rem; font-weight: 800; color: #0f766e; margin-top: 4px;">{{ course.title }}</div>
+            {% if course.target_role %}
+            <div style="font-size: 0.78rem; color: #475569; margin-top: 4px;">Outcome Track: <strong>{{ course.target_role }}</strong></div>
+            {% endif %}
+          </div>
+
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid #cbd5e1; padding-top: 12px; margin-top: 8px;">
+            <div style="font-size: 0.76rem; color: #475569;">
+              <div style="font-weight: 700; color: #0f172a;">Lead Programme Instructor</div>
+              <div>Mentify Tech &amp; Engineering School</div>
+              <div style="margin-top: 6px; font-family: monospace; font-size: 0.72rem; color: #0f766e;">ID: MTF-2026-SAMPLE</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <div style="text-align: right; font-size: 0.72rem; color: #475569;">
+                <div>Scan to verify at</div>
+                <div style="color: #0f766e; font-weight: 700;">mentify.study/verify/</div>
+              </div>
+              <div style="background: #ffffff; padding: 4px; border: 1px solid #cbd5e1; border-radius: 6px; line-height: 0;">
+                {{ sample_qr_svg|safe }}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Available Cohorts -->
@@ -110,9 +249,22 @@
                 <a href="{% url 'courses:cohort_detail' cohort.id %}" class="btn btn-ghost btn-sm">
                   View Schedule &amp; Details
                 </a>
-                <a href="{% url 'courses:enroll' cohort.id %}" class="btn btn-primary btn-sm">
-                  Enroll &amp; Pay KES {{ cohort.price_kes|floatformat:0 }} / mo
-                </a>
+                {% if request.user.is_authenticated and request.user.is_admin %}
+                  <a href="{% url 'content:cohort_lessons' cohort.id %}" class="btn btn-primary btn-sm">
+                    Open Lessons &rarr;
+                  </a>
+                  <a href="{% url 'courses:tutor_cohort_manage' cohort.id %}" class="btn btn-outline btn-sm">
+                    Manage Content
+                  </a>
+                {% elif request.user.is_authenticated and request.user.is_tutor and cohort.tutor_id == request.user.id %}
+                  <a href="{% url 'content:cohort_lessons' cohort.id %}" class="btn btn-primary btn-sm">
+                    Open Lessons &rarr;
+                  </a>
+                {% else %}
+                  <a href="{% url 'courses:enroll' cohort.id %}" class="btn btn-primary btn-sm">
+                    Enroll &amp; Pay KES {{ cohort.price_kes|floatformat:0 }} / mo
+                  </a>
+                {% endif %}
               </div>
             </div>
             {% endfor %}

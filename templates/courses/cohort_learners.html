@@ -51,28 +51,67 @@
       <p style="margin: 0; color: var(--text-muted);">Course: {{ cohort.course.title }} | Total Enrolled: {{ enrollments.count }}</p>
     </div>
 
-    {% if enrollments %}
+    {% if learner_rows %}
       <div class="table-wrapper">
         <table class="table">
           <thead>
             <tr>
               <th>Student Name</th>
               <th>Email</th>
-              <th>Phone</th>
-              <th>Enrollment Status</th>
-              <th>Joined Date</th>
+              <th>Attendance</th>
+              <th>Assignments</th>
+              <th>Progress &amp; Readiness</th>
+              <th>Certificate</th>
             </tr>
           </thead>
           <tbody>
-            {% for enrollment in enrollments %}
+            {% for row in learner_rows %}
+            {% with enrollment=row.enrollment p=row.progress %}
             <tr>
               <td style="font-weight: 600; color: var(--text);">
-                {{ enrollment.learner.get_full_name }}
+                {{ enrollment.learner.get_full_name|default:enrollment.learner.email }}
+                <div style="font-size: 0.74rem; color: var(--text-muted); font-weight: 400;">Joined {{ enrollment.enrolled_at|date:"d M Y" }}</div>
               </td>
               <td>{{ enrollment.learner.email }}</td>
-              <td>{{ enrollment.learner.phone|default:"-" }}</td>
               <td>
-                <span class="badge {% if enrollment.status == 'active' %}badge-success{% else %}badge-danger{% endif %}">
+                <strong>{{ p.attendance_pct }}%</strong>
+                <div style="font-size: 0.74rem; color: var(--text-muted);">{{ p.attended_sessions }}/{{ p.total_sessions }}</div>
+              </td>
+              <td>
+                <strong>{{ p.submitted_assignments }}/{{ p.total_assignments }}</strong>
+                <div style="font-size: 0.74rem; color: var(--text-muted);">{{ p.graded_assignments }} graded</div>
+              </td>
+              <td>
+                <div style="font-weight: 700; font-size: 0.85rem; margin-bottom: 4px;">{{ p.overall_pct }}%</div>
+                {% if p.certificate %}
+                  <span class="badge badge-success">Certificate Issued</span>
+                {% elif p.is_eligible %}
+                  <span class="badge badge-success">Eligible</span>
+                {% elif p.attendance_pct < 60 and p.total_sessions > 0 %}
+                  <span class="badge badge-danger">At Risk</span>
+                {% else %}
+                  <span class="badge badge-accent">In Progress</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if p.certificate %}
+                  <a href="{% url 'verify_certificate_detail' p.certificate.certificate_id %}" class="btn btn-outline btn-sm" target="_blank">
+                    {{ p.certificate.certificate_id }}
+                  </a>
+                {% else %}
+                  <form method="post" action="{% url 'courses:issue_certificate' enrollment.id %}" style="margin: 0;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary btn-sm">Issue Certificate</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}badge-danger{% endif %}">
                   {{ enrollment.get_status_display }}
                 </span>
               </td>

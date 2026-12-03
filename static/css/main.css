@@ -868,21 +868,25 @@ html.sidebar-collapsed .prep-app .footer {
   color: var(--green);
 }
 .course-card .card-cover.has-image {
-  background: #111;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0f172a;
 }
 .course-card .card-cover img,
 .course-detail-banner img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 .course-detail-banner {
   width: 100%;
-  aspect-ratio: 16 / 6;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg, 12px);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: #0f172a;
 }
 .course-card .card-body {
   padding: 20px;
@@ -2117,6 +2121,7 @@ body.dark-theme .mobile-drawer-divider   { background: #333; }
   .alert { padding: 8px 12px; font-size: .8rem; }
   .card { padding: 12px; border-radius: 8px; }
   .course-card .card-cover { height: 120px; }
+  .course-card .card-cover.has-image { height: auto; aspect-ratio: 16 / 9; }
   .course-detail-banner { aspect-ratio: 16 / 9; }
   .course-detail-page {
     margin-top: 16px !important;

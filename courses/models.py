@@ -9,6 +9,8 @@ from django.db import models
 from django.utils.text import slugify
 from django.conf import settings
 import os
+import secrets
+from django.utils import timezone
 
 def table_name(base_name: str) -> str:
     prefix = os.getenv("DB_TABLE_PREFIX", "me_")
@@ -44,6 +46,39 @@ class Course(models.Model):
         max_length=512,
         blank=True,
         help_text="Paste a raw GitHub link or upload below. Saved links are proxied through /cdn/assets/.",
+    )
+    target_role = models.CharField(
+        max_length=160,
+        blank=True,
+        default="",
+        help_text="Job outcome e.g. 'Junior Data Engineer'",
+    )
+    duration_label = models.CharField(
+        max_length=80,
+        blank=True,
+        default="12 Weeks",
+        help_text="e.g. '12 Weeks'",
+    )
+    delivery_mode = models.CharField(
+        max_length=60,
+        blank=True,
+        default="Hybrid / Online",
+        help_text="e.g. 'Hybrid / Online', 'Online Live'",
+    )
+    tools_stack = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of key tools/technologies e.g. ['Airflow', 'Spark', 'BigQuery']",
+    )
+    curriculum_modules = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Public curriculum modules: [{week, title, summary, topics, milestone_project}]",
+    )
+    prerequisites = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Baseline prior knowledge and required tools/hardware for this course",
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -164,4 +199,84 @@ class Enrollment(models.Model):
             )
             if not sub.is_access_valid or sub.status != Subscription.Status.ACTIVE:
                 sub.extend_by_one_month()
+
+
+class CohortApplication(models.Model):
+    """Prospective learner application / seat request for a cohort."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending Review"
+        ACCEPTED = "accepted", "Accepted"
+        ENROLLED = "enrolled", "Enrolled"
+        DECLINED = "declined", "Declined"
+
+    cohort = models.ForeignKey(Cohort, on_delete=models.CASCADE, related_name="applications")
+    applicant_name = models.CharField(max_length=160)
+    email = models.EmailField()
+    phone = models.CharField(max_length=40, blank=True)
+    background = models.TextField(blank=True, help_text="Current skill level or background")
+    goal = models.TextField(blank=True, help_text="Career or learning goal")
+    has_laptop_internet = models.BooleanField(default=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = table_name("cohort_applications")
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.applicant_name} ({self.email}) → {self.cohort}"
+
+
+def generate_certificate_id() -> str:
+    year = timezone.now().year
+    token = secrets.token_hex(4).upper()
+    return f"MTF-{year}-{token}"
+
+
+class Certificate(models.Model):
+    """Verifiable completion certificate with unique ID and QR verification URL."""
+
+    certificate_id = models.CharField(max_length=32, unique=True, db_index=True, blank=True)
+    enrollment = models.OneToOneField(Enrollment, on_delete=models.CASCADE, related_name="certificate")
+    recipient_name = models.CharField(max_length=255)
+    course_title = models.CharField(max_length=255)
+    cohort_name = models.CharField(max_length=255)
+    instructor_name = models.CharField(max_length=255, blank=True)
+    target_role = models.CharField(max_length=160, blank=True)
+    tools_stack = models.JSONField(default=list, blank=True)
+    issued_at = models.DateTimeField(auto_now_add=True)
+    is_revoked = models.BooleanField(default=False)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revocation_reason = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        db_table = table_name("certificates")
+        ordering = ["-issued_at"]
+
+    def __str__(self):
+        return f"{self.certificate_id} — {self.recipient_name} ({self.course_title})"
+
+    def save(self, *args, **kwargs):
+        if not self.certificate_id:
+            candidate = generate_certificate_id()
+            while Certificate.objects.filter(certificate_id=candidate).exists():
+                candidate = generate_certificate_id()
+            self.certificate_id = candidate
+        if not self.recipient_name and self.enrollment_id:
+            self.recipient_name = (
+                self.enrollment.learner.get_full_name() or self.enrollment.learner.email
+            )
+        if not self.course_title and self.enrollment_id:
+            self.course_title = self.enrollment.cohort.course.title
+        if not self.cohort_name and self.enrollment_id:
+            self.cohort_name = self.enrollment.cohort.name
+        if not self.instructor_name and self.enrollment_id and self.enrollment.cohort.tutor:
+            t = self.enrollment.cohort.tutor
+            self.instructor_name = t.get_full_name() or t.email
+        if not self.target_role and self.enrollment_id:
+            self.target_role = self.enrollment.cohort.course.target_role or ""
+        if not self.tools_stack and self.enrollment_id:
+            self.tools_stack = list(self.enrollment.cohort.course.tools_stack or [])
+        super().save(*args, **kwargs)
 

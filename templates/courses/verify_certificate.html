@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if certificate %}Verified Certificate {{ certificate.certificate_id }}{% else %}Verify Mentify Certificate{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container mt-xl mb-2xl" style="max-width: 820px;">
+  <div style="margin-bottom: 24px;">
+    <h1 style="font-size: 1.75rem; font-weight: 800; margin-bottom: 6px;">Verify Mentify Certificate</h1>
+    <p style="color: var(--text-muted); margin: 0; font-size: 0.92rem;">
+      Enter a Mentify Certificate ID (e.g. <code>MTF-2026-A1B2C3D4</code>) to verify authenticity.
+    </p>
+  </div>
+
+  <!-- Search Form -->
+  <form method="get" action="{% url 'verify_certificate_lookup' %}" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 28px;">
+    <input type="text" name="id" value="{{ queried_id|default:'' }}" placeholder="Enter Certificate ID (e.g. MTF-2026-...)" required
+           style="flex: 1; min-width: 240px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); color: var(--text); font-size: 0.95rem;">
+    <button type="submit" class="btn btn-primary">Verify Certificate</button>
+  </form>
+
+  {% if not lookup_mode %}
+    {% if certificate and not certificate.is_revoked %}
+      <div class="card" style="padding: 24px; border: 2px solid #0f766e; background: var(--surface, #fff);">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border);">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <img src="{% static 'images/logo.png' %}" alt="Mentify Logo" style="width: 36px; height: 36px; object-fit: contain;">
+            <div>
+              <div style="font-weight: 800; color: #0f766e; font-size: 0.95rem;">MENTIFY VERIFIED CREDENTIAL</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">Certificate ID: <strong>{{ certificate.certificate_id }}</strong></div>
+            </div>
+          </div>
+          <span class="badge badge-success" style="font-size: 0.78rem; font-weight: 700;">✓ Authentic &amp; Valid</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px;">
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Recipient</div>
+            <div style="font-size: 1.1rem; font-weight: 700; color: var(--text);">{{ certificate.recipient_name }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Programme Completed</div>
+            <div style="font-size: 1.05rem; font-weight: 700; color: #0f766e;">{{ certificate.course_title }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Cohort</div>
+            <div style="font-size: 0.95rem; font-weight: 600; color: var(--text);">{{ certificate.cohort_name }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Issued On</div>
+            <div style="font-size: 0.95rem; font-weight: 600; color: var(--text);">{{ certificate.issued_at|date:"d M Y" }}</div>
+          </div>
+          {% if certificate.target_role %}
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Outcome Track</div>
+            <div style="font-size: 0.95rem; font-weight: 600; color: var(--text);">{{ certificate.target_role }}</div>
+          </div>
+          {% endif %}
+          {% if certificate.instructor_name %}
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Lead Instructor</div>
+            <div style="font-size: 0.95rem; font-weight: 600; color: var(--text);">{{ certificate.instructor_name }}</div>
+          </div>
+          {% endif %}
+        </div>
+
+        {% if certificate.tools_stack %}
+        <div style="margin-bottom: 20px;">
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px;">Verified Skills &amp; Stack</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            {% for tool in certificate.tools_stack %}
+            <span style="font-size: 0.78rem; padding: 3px 9px; border-radius: 6px; background: var(--bg-surface, #f8fafc); border: 1px solid var(--border); color: var(--text);">{{ tool }}</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border);">
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{% url 'courses:download_certificate_pdf' certificate.certificate_id %}" class="btn btn-primary btn-sm">
+              Download Official PDF
+            </a>
+            {% if certificate.enrollment.cohort.course.slug %}
+            <a href="{% url 'courses:detail' certificate.enrollment.cohort.course.slug %}" class="btn btn-outline btn-sm">
+              View Programme Curriculum
+            </a>
+            {% endif %}
+          </div>
+          {% if qr_svg %}
+          <div style="background: #ffffff; padding: 4px; border: 1px solid var(--border); border-radius: 6px; line-height: 0;">
+            {{ qr_svg|safe }}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+    {% elif certificate and certificate.is_revoked %}
+      <div class="alert alert-error">
+        <strong>Certificate Revoked:</strong> Certificate <code>{{ certificate.certificate_id }}</code> was revoked
+        {% if certificate.revoked_at %}on {{ certificate.revoked_at|date:"d M Y" }}{% endif %}.
+        {% if certificate.revocation_reason %}Reason: {{ certificate.revocation_reason }}{% endif %}
+      </div>
+    {% else %}
+      <div class="alert alert-warning">
+        <strong>Certificate Not Found:</strong> No certificate matches ID <code>{{ queried_id }}</code>. Please check the ID and try again.
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
