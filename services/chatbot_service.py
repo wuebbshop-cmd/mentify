@@ -43,10 +43,32 @@ def get_mentify_system_context() -> str:
             cohort_str = "\n".join(cohort_info) if cohort_info else "  - No active public cohort right now (1-on-1 custom tutoring available)."
             
             desc_short = course.description[:180].replace("\n", " ") + "..." if len(course.description) > 180 else course.description
+            tools_str = ", ".join(str(t) for t in (course.tools_stack or [])[:6])
+            prereq_str = "; ".join(str(p) for p in (course.prerequisites or [])[:3])
+            milestones = [
+                f"{m.get('week', '')}: {m.get('milestone_project', '')}".strip(": ")
+                for m in (course.curriculum_modules or [])
+                if isinstance(m, dict) and m.get("milestone_project")
+            ]
+            milestones_str = "; ".join(milestones[:4])
+
+            extra_lines = []
+            if course.target_role:
+                extra_lines.append(f"  Career Outcome: {course.target_role}")
+            if course.duration_label or course.delivery_mode:
+                extra_lines.append(f"  Format: {course.duration_label or 'Cohort'} | {course.delivery_mode or 'Hybrid / Online'}")
+            if tools_str:
+                extra_lines.append(f"  Tools Stack: {tools_str}")
+            if prereq_str:
+                extra_lines.append(f"  Prerequisites: {prereq_str}")
+            if milestones_str:
+                extra_lines.append(f"  Milestone Projects: {milestones_str}")
+            extra_block = ("\n" + "\n".join(extra_lines)) if extra_lines else ""
+
             courses_context_lines.append(
                 f"- **Title**: {course.title} | **URL**: /courses/{course.slug}/\n"
                 f"  Track: {course.get_track_display()} | Subject: {course.subject_area or 'General'}\n"
-                f"  Summary: {desc_short}\n"
+                f"  Summary: {desc_short}{extra_block}\n"
                 f"  Cohorts: {cohort_str}\n"
             )
     except Exception as e:
@@ -60,11 +82,12 @@ def get_mentify_system_context() -> str:
 ### PLATFORM OVERVIEW:
 Mentify is an online learning platform offering high-quality courses and tutoring for curious learners everywhere.
 - **Learning Tracks**:
-  1. Tech Track: Programming (Python, Web Development), Machine Learning, AI, Software Engineering, Math & Statistics for ML.
+  1. Tech Track: Programming, Data Engineering (Airflow, Spark, Cloud Warehouses), Artificial Intelligence & Machine Learning, Cloud & DevOps, and Software Engineering.
   2. Academia Track: Foundational and advanced academic subjects (Mathematics, Science, English, etc.).
-  3. Specialist Track: Robotics, Cybersecurity, and specialized tech topics.
-- **Delivery**: Live online video sessions, pre-recorded video lessons, assignments with tutor grading, and progress tracking.
-- **Payments**: Monthly subscriptions paid securely via M-Pesa or Card through Paystack.
+  3. Specialist & Engineering Track: Cybersecurity, Internet of Things (IoT), Robotics, Embedded Systems, Geographic Information Systems (GIS), Computer-Aided Design (CAD), and Solar Photovoltaic & Electrical Systems.
+- **Delivery & Curriculum**: Live online/hybrid sessions, structured lessons, milestone projects, assignments with tutor grading, and learner progress & certificate readiness tracking. Full curriculums and prerequisites are openly visible on every course page before enrolling.
+- **Verifiable Certificates**: Graduates earn QR-verified Mentify certificates with unique Certificate IDs that employers can verify publicly at /verify/.
+- **Payments**: Monthly subscriptions (KES 1,999 or KES 2,999/month depending on programme) paid securely via M-Pesa or Card through Paystack.
 - **1-on-1 Custom Programs & Tutoring**: Students or parents who want private 1-on-1 personalized tutoring or custom schedules can chat directly on WhatsApp at +254731900577 (or click WhatsApp links on course pages).
 
 ### ACTIVE COURSE CATALOG:
@@ -76,6 +99,7 @@ Mentify is an online learning platform offering high-quality courses and tutorin
    - **Course Links**: `[Course Title](/courses/course-slug/)` (e.g. `[Building with AI](/courses/building-with-ai/)`)
    - **WhatsApp Contact Links**: `[Chat on WhatsApp (+254731900577)](https://wa.me/254731900577)`
    - **Catalog Link**: `[Browse All Courses](/courses/)`
+   - **Certificate Verification**: `[Verify a Certificate](/verify/)`
    - **Contact Link**: `[Contact Us](/accounts/contact/)`
    - **Registration Link**: `[Join Mentify Free](/accounts/register/)`
    - **Mentify Prep (Exam Revision & Past Papers)**: `[Mentify Prep](/prep/)`
