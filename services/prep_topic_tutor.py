@@ -87,6 +87,8 @@ def _sanitize_tutor_output(text: str) -> str:
     """Fast, safe sanitization of tutor responses without throwing 502 errors to students."""
     if not text or not isinstance(text, str):
         return ""
+    from services.prep_ai_router import unwrap_json_chat_reply
+    text = unwrap_json_chat_reply(text)
     if len(text) > 20000:
         text = text[:20000] + "\n\n*(Response truncated due to length)*"
     if _DANGEROUS_HTML_PATTERN.search(text):
@@ -243,7 +245,57 @@ def _image_mime_type(content: bytes) -> str | None:
         return "image/png"
     if content.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
+    if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp"
+    if content.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if content.startswith(b"BM"):
+        return "image/bmp"
     return None
+
+
+def normalize_uploaded_image(content: bytes, filename: str = "image") -> tuple[bytes, str] | tuple[None, None]:
+    """
+    Validate and normalize an uploaded/camera image to PNG or JPEG within MAX_IMAGE_BYTES.
+    Handles WebP, GIF, BMP, TIFF, EXIF-rotated mobile camera photos, and oversized (>4MB) images.
+    Returns (normalized_bytes, mime_type) or (None, None) if unreadable.
+    """
+    if not content:
+        return None, None
+
+    direct_mime = _image_mime_type(content)
+    if direct_mime in {"image/png", "image/jpeg"} and len(content) <= MAX_IMAGE_BYTES:
+        return content, direct_mime
+
+    try:
+        from PIL import Image, ImageOps
+
+        img = Image.open(io.BytesIO(content))
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+            bg = Image.new("RGB", img.size, (255, 255, 255))
+            rgba = img.convert("RGBA")
+            bg.paste(rgba, mask=rgba.split()[3])
+            img = bg
+        elif img.mode != "RGB":
+            img = img.convert("RGB")
+
+        for max_dim, quality in ((2048, 88), (1800, 80), (1400, 72), (1024, 65)):
+            working = img.copy()
+            if max(working.size) > max_dim:
+                working.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            working.save(buf, format="JPEG", quality=quality, optimize=True)
+            out_bytes = buf.getvalue()
+            if len(out_bytes) <= MAX_IMAGE_BYTES:
+                return out_bytes, "image/jpeg"
+    except Exception as exc:
+        logger.warning("Could not normalize uploaded image '%s': %s", filename, exc)
+        if direct_mime in {"image/png", "image/jpeg"} and len(content) <= MAX_IMAGE_BYTES:
+            return content, direct_mime
+        return None, None
+
+    return None, None
 
 
 def _ocr_images(images: list[dict], *, figure_hint: str = "") -> dict:
@@ -251,7 +303,7 @@ def _ocr_images(images: list[dict], *, figure_hint: str = "") -> dict:
     if not api_key:
         raise TopicTutorError("Image and scanned-PDF reading is not configured right now.", 503)
 
-    model_name = getattr(settings, "TOGETHER_VISION_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash")
+    model_name = getattr(settings, "TOGETHER_VISION_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
     figure_hint_str = f" {figure_hint}" if figure_hint else ""
     figure_instruction = (
         "Return one JSON object only: "
@@ -417,13 +469,11 @@ def _prepare_uploads(uploaded_files: list) -> tuple[list[dict], list[dict]]:
                 })
             continue
 
-        mime_type = _image_mime_type(content)
-        if not mime_type:
+        norm_bytes, mime_type = normalize_uploaded_image(content, original_name)
+        if not norm_bytes or not mime_type:
             raise TopicTutorError(
-                f"{original_name} is not a supported PDF, PNG, or JPEG. Please upload a text-based PDF or readable image."
+                f"{original_name} could not be read as a supported image (PNG, JPEG, WebP, GIF, or BMP) under 4 MB."
             )
-        if len(content) > MAX_IMAGE_BYTES:
-            raise TopicTutorError(f"{original_name} is larger than the 4 MB image limit.")
         image_count += 1
         if image_count > MAX_IMAGE_COUNT:
             raise TopicTutorError(f"Upload no more than {MAX_IMAGE_COUNT} images per message.")
@@ -431,7 +481,7 @@ def _prepare_uploads(uploaded_files: list) -> tuple[list[dict], list[dict]]:
         vision_images.append({
             "label": label,
             "mime_type": mime_type,
-            "bytes": content,
+            "bytes": norm_bytes,
             "page_count": 1,
         })
         prepared.append({
@@ -507,7 +557,7 @@ def _finish_uploads(prepared: list[dict], vision_images: list[dict], topic, note
                         )
                     text_parts.append(f"[{label}]\n{page_text}")
                 combined = "\n\n".join(part for part in text_parts if part).strip()
-                if len(_words(combined)) < 8:
+                if len(combined) < 4:
                     raise TopicTutorError(
                         f"{upload['name']} does not contain enough readable text or figure detail. "
                         "Please reupload a clearer document or image."
@@ -521,7 +571,7 @@ def _finish_uploads(prepared: list[dict], vision_images: list[dict], topic, note
     accepted = []
     for upload in prepared:
         extracted_text = str(upload.get("text") or "").strip()
-        if len(_words(extracted_text)) < 8:
+        if len(extracted_text) < 4:
             raise TopicTutorError(
                 f"{upload['name']} does not contain enough readable text or figure detail. "
                 "Please reupload a text-based document or a clearer image."
@@ -895,6 +945,12 @@ def _parse_tutor_response(raw_text: str, topic) -> str:
         pass
 
     if isinstance(parsed, dict):
+        if "decision" in parsed:
+            return _safe_answer(parsed, topic)
+        from services.prep_ai_router import unwrap_json_chat_reply
+        unwrapped = unwrap_json_chat_reply(cleaned)
+        if unwrapped and unwrapped != cleaned:
+            return _sanitize_tutor_output(unwrapped)
         return _safe_answer(parsed, topic)
 
     # 3. Check if decision is out_of_scope, unrelated_upload, or unsupported_visual
@@ -910,7 +966,7 @@ def _parse_tutor_response(raw_text: str, topic) -> str:
     # When models output JSON with unescaped internal quotes (e.g. "We define "social facts" as...")
     # or LaTeX formulas, standard non-greedy quote matching cuts off at the very first quote inside the answer.
     # Locate where `"answer"\s*:\s*"?` begins and extract through to the trailing JSON close.
-    ans_start = re.search(r'"answer"\s*:\s*"?', cleaned)
+    ans_start = re.search(r'"(?:answer|response|content|reply)"\s*:\s*"?', cleaned)
     if ans_start:
         candidate = cleaned[ans_start.end():]
         # Strip trailing JSON closing syntax e.g. "}\n``` or "}

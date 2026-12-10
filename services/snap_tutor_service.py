@@ -28,13 +28,13 @@ from services.credit_service import (
     reserve_credits,
     settle_credit_reservation,
 )
-from services.prep_ai_router import route_math_request
+from services.prep_ai_router import route_math_request, unwrap_json_chat_reply
 from services.prep_topic_tutor import (
-    _image_mime_type,
     _ocr_images,
     MAX_IMAGE_BYTES,
     MAX_IMAGE_COUNT,
     MIN_OCR_CREDITS,
+    normalize_uploaded_image,
 )
 from services.prep_tutor_billing import (
     calculate_provider_cost,
@@ -286,25 +286,27 @@ def process_uploaded_images(uploaded_files: list[Any]) -> tuple[list[dict[str, A
             logger.warning("Failed to read uploaded file %s: %s", name, exc)
             continue
 
-        if not content or len(content) > MAX_IMAGE_BYTES:
-            continue
+        if not content:
+            raise ValueError(f"Uploaded image '{name}' is empty. Please choose a valid image.")
 
-        mime = _image_mime_type(content)
-        if not mime:
-            continue
+        norm_bytes, mime = normalize_uploaded_image(content, name)
+        if not norm_bytes or not mime:
+            raise ValueError(
+                f"Uploaded image '{name}' could not be read. Please upload a PNG, JPEG, WebP, GIF, or BMP image."
+            )
 
         images_to_ocr.append({
             "name": name,
             "mime_type": mime,
-            "content": content,
-            "base64": base64.b64encode(content).decode("utf-8"),
+            "content": norm_bytes,
+            "base64": base64.b64encode(norm_bytes).decode("utf-8"),
         })
 
     if not images_to_ocr:
         return [], {}, ""
 
     ocr_usage: dict[str, Any] = {}
-    ocr_model: str = getattr(settings, "TOGETHER_VISION_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash")
+    ocr_model: str = getattr(settings, "TOGETHER_VISION_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
 
     # Call Together / DeepSeek multimodal OCR
     try:
@@ -337,7 +339,9 @@ def process_uploaded_images(uploaded_files: list[Any]) -> tuple[list[dict[str, A
             items_by_label = {}
     except Exception as exc:
         logger.error("Vision OCR call failed for snap tutor: %s", exc)
-        items_by_label = {}
+        raise RuntimeError(
+            "We couldn't read the attached image right now. Please check your connection and try uploading a clearer photo."
+        ) from exc
 
     for img in images_to_ocr:
         extracted_info = items_by_label.get(img["name"], {})
@@ -510,13 +514,14 @@ def execute_snap_tutor_turn(
             thinking_enabled=False,
             auto_continue=True,
             max_tokens_override=CHAT_MAX_OUTPUT_TOKENS,
+            json_mode=False,
         )
     except Exception as exc:
         if reservation:
             release_credit_reservation(reservation, reason=f"AI model generation failed: {exc}")
         raise
 
-    answer_content = str(ai_result.get("content") or "").strip()
+    answer_content = unwrap_json_chat_reply(str(ai_result.get("content") or "").strip())
     if not answer_content:
         error_msg = ai_result.get("error") or "The AI tutor was unable to generate a response. Please try again."
         answer_content = f"**Notice:** {error_msg}"

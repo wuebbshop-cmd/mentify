@@ -387,7 +387,7 @@ TOGETHERAI_API = (
     or _clean_db_env("TOGETHERAI_API_KEY")
 )
 TOGETHERAI_ID = os.environ.get("TOGETHERAI_ID", "")
-TOGETHER_VISION_MODEL = os.environ.get("TOGETHER_VISION_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash")
+TOGETHER_VISION_MODEL = os.environ.get("TOGETHER_VISION_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash-1017")
 TOGETHER_REPAIR_MODEL = os.environ.get("TOGETHER_REPAIR_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash")
 TOGETHER_CHAT_MODEL = os.environ.get("TOGETHER_CHAT_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash")
 TOGETHER_MAX_PAGES_PER_RUN = int(os.environ.get("TOGETHER_MAX_PAGES_PER_RUN", 15))

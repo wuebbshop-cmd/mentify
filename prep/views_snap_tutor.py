@@ -115,6 +115,8 @@ def prep_snap_tutor_api(request: HttpRequest) -> JsonResponse:
                 "credits_balance": get_available_credits(wallet) if wallet else 0,
                 "upgrade_required": True,
             }, status=402)
+        except ValueError as exc:
+            return JsonResponse({"success": False, "error": str(exc)}, status=400)
         except Exception as exc:
             logger.exception("Error executing snap tutor turn: %s", exc)
             return JsonResponse({"success": False, "error": str(exc)}, status=500)
@@ -137,6 +139,8 @@ def prep_snap_tutor_api(request: HttpRequest) -> JsonResponse:
                 lookup["user"] = user
             PrepSnapSession.objects.filter(**lookup).delete()
             return JsonResponse({"success": True})
+        except ValueError as exc:
+            return JsonResponse({"success": False, "error": str(exc)}, status=400)
         except Exception as exc:
             return JsonResponse({"success": False, "error": str(exc)}, status=500)
 

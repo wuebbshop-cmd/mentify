@@ -1945,9 +1945,12 @@ def prep_topic_tutor_api(request, topic_id):
                 status=404,
             )
 
+    uploaded_files = request.FILES.getlist("files")
     message_text = request.POST.get("message", "").strip()
-    if not message_text:
+    if not message_text and not uploaded_files:
         return JsonResponse({"success": False, "error": "Enter a question about this topic."}, status=400)
+    if not message_text and uploaded_files:
+        message_text = "Please read and solve or explain the problem shown in the attached file(s) step-by-step."
     if len(message_text) > MAX_MESSAGE_CHARS:
         return JsonResponse(
             {"success": False, "error": f"Keep each message under {MAX_MESSAGE_CHARS} characters."},
@@ -1971,8 +1974,8 @@ def prep_topic_tutor_api(request, topic_id):
             user=request.user,
             topic=topic,
             session=session,
-            user_message=request.POST.get("message", ""),
-            uploaded_files=request.FILES.getlist("files"),
+            user_message=message_text,
+            uploaded_files=uploaded_files,
             deep_mode=str(request.POST.get("deep", "")).strip().lower() in {"1", "true", "yes", "on"},
         )
     except TopicTutorError as exc:
@@ -2050,9 +2053,12 @@ def prep_topic_tutor_stream_api(request, topic_id):
             user=request.user, course=topic.course, defaults={"source": "topic_tutor"}
         )
 
+    uploaded_files = request.FILES.getlist("files")
     message_text = request.POST.get("message", "").strip()
-    if not message_text:
+    if not message_text and not uploaded_files:
         return JsonResponse({"success": False, "error": "Enter a question about this topic."}, status=400)
+    if not message_text and uploaded_files:
+        message_text = "Please read and solve or explain the problem shown in the attached file(s) step-by-step."
     if len(message_text) > MAX_MESSAGE_CHARS:
         return JsonResponse(
             {"success": False, "error": f"Keep each message under {MAX_MESSAGE_CHARS} characters."},
@@ -2088,7 +2094,7 @@ def prep_topic_tutor_stream_api(request, topic_id):
     def sse(payload: dict) -> str:
         return f"data: {_json.dumps(payload, ensure_ascii=False)}\n\n"
 
-    cached_answer = cache.get(cache_key)
+    cached_answer = cache.get(cache_key) if not uploaded_files else None
     if cached_answer:
         def cached_events():
             yield sse({"delta": cached_answer})
@@ -2119,7 +2125,7 @@ def prep_topic_tutor_stream_api(request, topic_id):
                 topic=topic,
                 session=session,
                 user_message=message_text,
-                uploaded_files=[],
+                uploaded_files=uploaded_files,
                 deep_mode=deep_mode,
             )
             state["balance"] = get_available_credits(PrepWallet.get_or_create_wallet(request.user))

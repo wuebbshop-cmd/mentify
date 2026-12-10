@@ -3732,6 +3732,75 @@ def _normalise_deepseek_model(model) -> str:
     return ""
 
 
+def _messages_expect_json(messages: list[dict], explicit_json_mode: bool | None = None) -> bool:
+    """Return True only when the caller or prompt explicitly asks the model to return a JSON envelope."""
+    if explicit_json_mode is not None:
+        return bool(explicit_json_mode)
+    all_text = " ".join(str(m.get("content") or "").lower() for m in messages if isinstance(m, dict))
+    if (
+        "do not wrap the answer in json" in all_text
+        or "do not output json" in all_text
+        or "no json" in all_text
+        or "answer directly in markdown" in all_text
+    ):
+        return False
+    json_envelope_markers = (
+        "return a single valid json object",
+        "return exactly one json object",
+        "return one json object",
+        "return a valid json object",
+        "output a single valid json object",
+        "respond with a json object",
+        "json object with keys",
+        "valid json only",
+        "return json only",
+    )
+    return any(marker in all_text for marker in json_envelope_markers)
+
+
+def unwrap_json_chat_reply(text: str) -> str:
+    """If an LLM accidentally wraps a conversational reply in a JSON envelope like {"response": "..."}, unwrap it."""
+    cleaned = str(text or "").strip()
+    if not cleaned:
+        return ""
+
+    candidate = cleaned
+    # Strip optional ```json ... ``` fence when the entire message is one JSON envelope
+    if candidate.startswith("```"):
+        fence_match = re.match(r"^```(?:json|JSON)?\s*\n([\s\S]*?)\n```\s*$", candidate)
+        if fence_match:
+            candidate = fence_match.group(1).strip()
+
+    if not (candidate.startswith("{") and candidate.endswith("}")):
+        return cleaned
+
+    try:
+        parsed = json.loads(candidate)
+    except Exception:
+        parsed = None
+
+    if isinstance(parsed, dict):
+        # Never unwrap legitimate chart/chemical JSON payloads if someone returned one bare
+        if "datasets" in parsed or "smiles" in parsed:
+            return cleaned
+        for key in ("response", "answer", "content", "reply", "message", "text"):
+            val = parsed.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+
+    # Fallback regex for truncated JSON envelopes like {"response": "Hello...
+    match = re.search(r'"(?:response|answer|content|reply)"\s*:\s*"((?:[^"\\]|\\.)*)"', candidate, re.DOTALL)
+    if match:
+        try:
+            unwrapped = json.loads(f'"{match.group(1)}"')
+            if isinstance(unwrapped, str) and unwrapped.strip():
+                return unwrapped.strip()
+        except Exception:
+            pass
+
+    return cleaned
+
+
 def call_deepseek(
     messages: list[dict],
     model: str = "deepseek-chat",
@@ -3739,6 +3808,7 @@ def call_deepseek(
     temperature: float = 0.2,
     auto_continue: bool = True,
     thinking_enabled: bool | None = None,
+    json_mode: bool | None = None,
 ) -> dict:
     """
     Make a guarded API call to DeepSeek.
@@ -3980,11 +4050,7 @@ def call_deepseek(
             together_model = getattr(settings, "TOGETHER_CHAT_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash")
             if getattr(settings, "TOGETHERAI_API", "") and together_model:
                 try:
-                    expects_json = any(
-                        "json" in str(m.get("content") or "").lower()
-                        for m in messages
-                        if isinstance(m, dict)
-                    )
+                    expects_json = _messages_expect_json(messages, explicit_json_mode=json_mode)
                     fallback_res = call_together_repair(
                         messages,
                         together_model,
@@ -4001,8 +4067,7 @@ def call_deepseek(
         together_model = getattr(settings, "TOGETHER_CHAT_MODEL", "deepseek-ai/DeepSeek-V4.1-Flash")
         if getattr(settings, "TOGETHERAI_API", "") and together_model:
             try:
-                all_text = " ".join(str(m.get("content") or "").lower() for m in messages if isinstance(m, dict))
-                expects_json = "json" in all_text and "do not output json" not in all_text and "no json" not in all_text
+                expects_json = _messages_expect_json(messages, explicit_json_mode=json_mode)
                 fallback_res = call_together_repair(
                     messages,
                     together_model,
@@ -4104,6 +4169,7 @@ def route_math_request(
     model_override: str | None = None,
     auto_continue: bool = True,
     thinking_enabled: bool | None = None,
+    json_mode: bool | None = None,
 ) -> dict:
     """
     Intelligently routes request to:
@@ -4155,6 +4221,7 @@ def route_math_request(
         max_tokens=max_tokens,
         auto_continue=auto_continue,
         thinking_enabled=thinking_enabled,
+        json_mode=json_mode,
     )
 
 
