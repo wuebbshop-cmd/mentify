@@ -121,20 +121,25 @@ def get_course_pdf_documents(course: PrepCourse) -> list[dict[str, Any]]:
                 pack_url = reverse("prep:download_course_pack", kwargs={"course_code": course.code})
                 upstream_results = []
                 for idx, pdf in enumerate(upstream_pdfs, start=1):
+                    public_id = str(pdf.get("publicId") or "").strip()
                     raw_title = pdf.get("pdfTitle", f"Document {idx}").strip()
                     lower_title = raw_title.lower()
                     is_paper = any(k in lower_title for k in ("exam", "final", "examination", "cat", "quiz", "test", "paper"))
                     is_note = not is_paper
                     doc_type = "Continuous Assessment Test (CAT)" if "cat" in lower_title else ("Final Examination Paper" if is_paper else "Lecture Notes")
                     safe_stem = re.sub(r'[\\/*?:"<>|]', "", raw_title).strip().replace(" ", "_")
+                    single_url = (
+                        reverse("prep:download_upstream_pdf", kwargs={"course_code": course.code, "public_id": public_id})
+                        if public_id else pack_url
+                    )
                     upstream_results.append({
                         "id": f"upstream_{idx}",
                         "title": raw_title,
                         "doc_type": doc_type,
                         "academic_year": "",
                         "key": "",
-                        "cdn_url": pack_url,
-                        "download_url": pack_url,
+                        "cdn_url": single_url,
+                        "download_url": single_url,
                         "download_filename": f"{safe_stem}.pdf",
                         "file_size_bytes": 0,
                         "is_note": is_note,

@@ -4765,6 +4765,53 @@ def prep_download_topic_course_pack(request, topic_id):
     topic = get_object_or_404(PrepTopic, pk=topic_id, is_active=True)
     return prep_download_course_pack(request, topic.course.code)
 
+
+@login_required
+def prep_download_upstream_pdf(request, course_code, public_id):
+    """Download a single upstream PDF directly (not the whole ZIP archive)."""
+    course = (
+        PrepCourse.objects.filter(code__iexact=course_code.replace("-", " "), is_active=True).first()
+        or PrepCourse.objects.filter(code__iexact=course_code, is_active=True).first()
+        or PrepCourse.objects.filter(slug__iexact=course_code, is_active=True).first()
+    )
+    if not course:
+        messages.error(request, f"Course '{course_code}' was not found.")
+        return redirect("prep:courses")
+
+    from services.prep_external_pack_service import (
+        download_upstream_pdf_bytes,
+        find_upstream_unit_by_code,
+        get_stealth_session,
+        get_upstream_unit_pdfs,
+        sanitize_filename,
+        sanitize_pdf_metadata,
+    )
+
+    unit = find_upstream_unit_by_code(course.code)
+    if not unit:
+        messages.error(request, "PDF not found for this course.")
+        return redirect("prep:course_detail", course_code=course.code)
+
+    unit_slug = unit.get("slug", "")
+    upstream_pdfs = get_upstream_unit_pdfs(unit.get("id"), unit_slug=unit_slug)
+    target = next((p for p in upstream_pdfs if str(p.get("publicId") or "").strip() == str(public_id).strip()), None)
+    raw_title = (target.get("pdfTitle") if target else None) or f"{course.code}_{public_id}"
+    safe_stem = sanitize_filename(raw_title).replace(" ", "_")
+    filename = f"{safe_stem}.pdf" if not safe_stem.lower().endswith(".pdf") else safe_stem
+
+    session = get_stealth_session()
+    raw_bytes = download_upstream_pdf_bytes(session, public_id, unit_slug=unit_slug)
+    if not raw_bytes:
+        messages.error(request, "Unable to download that PDF right now. Please try again.")
+        return redirect("prep:course_detail", course_code=course.code)
+
+    clean_bytes = sanitize_pdf_metadata(raw_bytes, raw_title, course.code)
+    response = HttpResponse(clean_bytes, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Content-Length"] = len(clean_bytes)
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
+
 @login_required
 def prep_download_document(request, doc_id):
     """
