@@ -737,6 +737,100 @@
       justify-content: center;
     }
   }
+  /* ── 2-Tab Course Navigation (matching Topic Study tabs) ── */
+  .course-study-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .course-study-tabs::-webkit-scrollbar { display: none; }
+  .course-study-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 20px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .course-study-tab-btn:hover:not(.active) {
+    color: var(--text);
+  }
+  .course-study-tab-btn.active {
+    color: var(--green);
+    border-bottom-color: var(--green);
+    font-weight: 700;
+  }
+  .course-tab-count {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(15, 118, 110, 0.1);
+    color: var(--green);
+  }
+  .course-pdf-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .course-pdf-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    flex-wrap: wrap;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .course-pdf-row:hover {
+    border-color: rgba(15, 118, 110, 0.4);
+  }
+  .course-pdf-row-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 220px;
+    flex: 1;
+  }
+  .course-pdf-icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    background: rgba(15, 118, 110, 0.1);
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  @media (max-width: 640px) {
+    .course-study-tab-btn {
+      padding: 10px 14px;
+      font-size: 0.86rem;
+    }
+    .course-pdf-row {
+      padding: 12px 14px;
+    }
+    .course-pdf-download-btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
 </style>
 {% endblock %}
 
@@ -916,6 +1010,100 @@
     </a>
   </div>
 
+  <!-- 2-Tab Navigation: PDFs & Syllabus Topics -->
+  <div class="course-study-tabs" role="tablist" aria-label="Course sections">
+    <button type="button"
+            role="tab"
+            id="course-tab-btn-pdfs"
+            data-course-tab="pdfs"
+            aria-selected="true"
+            class="course-study-tab-btn active"
+            onclick="switchCourseTab('pdfs')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Course PDFs</span>
+      <span class="course-tab-count">{{ course_pdf_docs_count|default:0 }}</span>
+    </button>
+    <button type="button"
+            role="tab"
+            id="course-tab-btn-topics"
+            data-course-tab="topics"
+            aria-selected="false"
+            class="course-study-tab-btn"
+            onclick="switchCourseTab('topics')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+      <span>Syllabus Topics</span>
+      <span class="course-tab-count">{{ topics|length }}</span>
+    </button>
+  </div>
+
+  <!-- TAB 1: COURSE RESOURCE & BASE PDFS -->
+  <div id="course-tab-pdfs" role="tabpanel" aria-labelledby="course-tab-btn-pdfs" style="display: block;">
+    <div class="cd-toolbar">
+      <div>
+        <h2 class="cd-toolbar-title">
+          Course PDFs &amp; Past Papers
+          <span class="cd-toolbar-count">{{ course_pdf_docs_count|default:0 }} PDFs</span>
+        </h2>
+        <p class="cd-toolbar-sub">Original lecture notes, handouts, and past examination papers ready to download directly.</p>
+      </div>
+      {% if course_pdf_docs and course_pdf_pack_url %}
+      <a href="{{ course_pdf_pack_url }}"
+         class="btn btn-primary btn-sm"
+         download="{{ course.code|slugify }}_PDF_Pack.zip"
+         onclick="handleCoursePackDownload(this, event)"
+         style="white-space: nowrap;">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" style="vertical-align: middle; margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span class="course-pdf-pack-text">Download All as ZIP</span>
+      </a>
+      {% endif %}
+    </div>
+
+    {% if course_pdf_docs %}
+    <div class="course-pdf-list" id="coursePdfListContainer">
+      {% for doc in course_pdf_docs %}
+      <div class="course-pdf-row">
+        <div class="course-pdf-row-left">
+          <div class="course-pdf-icon-box" aria-hidden="true">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+          <div style="min-width: 0;">
+            <div style="font-weight: 700; font-size: 0.94rem; color: var(--text); word-break: break-word;">{{ doc.title }}</div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 3px; font-size: 0.76rem; color: var(--text-muted);">
+              <span style="padding: 1px 7px; border-radius: 4px; background: rgba(15, 118, 110, 0.08); color: var(--green); font-weight: 600;">
+                {% if doc.is_note %}Lecture Notes{% elif doc.is_paper %}Past Paper{% else %}Course Resource{% endif %}
+              </span>
+              <span>PDF Document</span>
+            </div>
+          </div>
+        </div>
+        <a href="{{ doc.download_url|default:doc.cdn_url }}"
+           target="_blank"
+           rel="noopener noreferrer"
+           download="{{ doc.download_filename }}"
+           onclick="handleDocumentDownload('{{ doc.title|escapejs }}')"
+           class="btn btn-primary btn-sm course-pdf-download-btn"
+           style="white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span>Download PDF</span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="padding: 36px 24px; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius-md); background: var(--surface);">
+      <h3 style="margin-bottom: 6px; font-size: 1.05rem; color: var(--text);">No Course PDFs Uploaded Yet</h3>
+      <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0 0 14px;">
+        Original lecture notes and past paper PDFs for {{ course.code }} will appear here as soon as they are uploaded.
+      </p>
+      {% if course.id %}
+      <a href="{% url 'prep:upload' %}?course_id={{ course.id }}" class="btn btn-primary btn-sm">+ Upload Material</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- TAB 2: SYLLABUS TOPICS -->
+  <div id="course-tab-topics" role="tabpanel" aria-labelledby="course-tab-btn-topics" style="display: none;">
   <!-- Syllabus Topics Section Header + Search -->
   <div class="cd-toolbar">
     <div>
@@ -1062,6 +1250,7 @@
     <div style="font-weight: 700; color: var(--text); margin-bottom: 4px;">No matching syllabus units</div>
     <div style="font-size: 0.84rem; color: var(--text-muted);">Try a different keyword or sub-topic term.</div>
   </div>
+  </div>
 </div>
 
 <!-- Toast notification element -->
@@ -1085,6 +1274,33 @@
 </div>
 
 <script>
+  function switchCourseTab(tabName) {
+    var target = (tabName === 'topics') ? 'topics' : 'pdfs';
+    ['pdfs', 'topics'].forEach(function(name) {
+      var panel = document.getElementById('course-tab-' + name);
+      var btn = document.getElementById('course-tab-btn-' + name);
+      var active = (name === target);
+      if (panel) panel.style.display = active ? 'block' : 'none';
+      if (btn) {
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      }
+    });
+    if (window.mentifyTrack) {
+      mentifyTrack('course_tab_switched', { course: '{{ course.code|escapejs }}', tab: target });
+    }
+  }
+
+  (function initCourseTabFromUrl() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var tab = params.get('tab');
+      if (tab === 'topics' || tab === 'pdfs') {
+        switchCourseTab(tab);
+      }
+    } catch (e) {}
+  })();
+
   function showPostDownloadAiPrompt() {
     var box = document.getElementById('course-post-download-ai-prompt');
     if (!box) return;
