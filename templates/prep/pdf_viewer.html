@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0">
+  <title>{{ pdf_title }} — Mentify PDF Viewer</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --green: #0f766e;
+      --green-hover: #0d655e;
+    }
+    body.dark-theme {
+      --bg: #0b1120;
+      --surface: #111827;
+      --border: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #14b8a6;
+      --green-hover: #0d9488;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+    .viewer-bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .viewer-title-wrap {
+      min-width: 0;
+      flex: 1;
+    }
+    .viewer-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .viewer-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .viewer-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .v-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .v-btn:hover { background: rgba(148, 163, 184, 0.12); }
+    .v-btn-primary {
+      background: var(--green);
+      border-color: var(--green);
+      color: #ffffff;
+    }
+    .v-btn-primary:hover { background: var(--green-hover); }
+    .viewer-pages {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px 10px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .pdf-page-card {
+      background: #ffffff;
+      border-radius: 6px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+      overflow: hidden;
+      max-width: 100%;
+    }
+    .pdf-page-card canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .viewer-status {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .spinner {
+      width: 28px;
+      height: 28px;
+      margin: 0 auto 12px;
+      border: 3px solid rgba(15, 118, 110, 0.2);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 560px) {
+      .zoom-label { display: none; }
+      .v-btn { padding: 0 8px; height: 32px; font-size: 0.76rem; }
+      .viewer-pages { padding: 10px 6px 32px; gap: 10px; }
+    }
+  </style>
+</head>
+<body class="{% if request.COOKIES.theme == 'dark' %}dark-theme{% endif %}">
+  <header class="viewer-bar">
+    <div class="viewer-title-wrap">
+      <div class="viewer-title" title="{{ pdf_title }}">{{ pdf_title }}</div>
+      <div class="viewer-meta" id="viewer-page-status">Loading PDF…</div>
+    </div>
+    <div class="viewer-controls">
+      <button type="button" class="v-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+      <span class="zoom-label" id="zoom-label" style="font-size:0.78rem;font-weight:600;color:var(--muted);min-width:42px;text-align:center;">100%</span>
+      <button type="button" class="v-btn" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+      <a href="{{ download_src }}" download class="v-btn v-btn-primary">Download</a>
+    </div>
+  </header>
+
+  <main class="viewer-pages" id="viewer-pages">
+    <div class="viewer-status" id="viewer-status">
+      <div class="spinner"></div>
+      <div>Opening document…</div>
+    </div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    (function () {
+      const pdfUrl = "{{ inline_src|escapejs }}";
+      const downloadUrl = "{{ download_src|escapejs }}";
+      const pagesEl = document.getElementById("viewer-pages");
+      const statusEl = document.getElementById("viewer-status");
+      const metaEl = document.getElementById("viewer-page-status");
+      const zoomLabel = document.getElementById("zoom-label");
+      const zoomInBtn = document.getElementById("zoom-in");
+      const zoomOutBtn = document.getElementById("zoom-out");
+
+      let pdfDoc = null;
+      let zoomMultiplier = 1.0;
+      let renderGeneration = 0;
+
+      function showFallbackError(msg) {
+        metaEl.textContent = "Could not preview inline";
+        pagesEl.innerHTML =
+          '<div class="viewer-status">' +
+          '<p style="margin:0 0 14px;">' + msg + '</p>' +
+          '<a href="' + pdfUrl + '" class="v-btn" style="margin-right:8px;">Open Raw PDF</a>' +
+          '<a href="' + downloadUrl + '" download class="v-btn v-btn-primary">Download PDF</a>' +
+          '</div>';
+      }
+
+      if (!window.pdfjsLib) {
+        showFallbackError("The PDF viewer library could not load.");
+        return;
+      }
+
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+      async function renderAllPages() {
+        if (!pdfDoc) return;
+        const myGen = ++renderGeneration;
+        pagesEl.innerHTML = "";
+        const availableWidth = Math.max(280, Math.min(920, pagesEl.clientWidth - 16));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        zoomLabel.textContent = Math.round(zoomMultiplier * 100) + "%";
+        metaEl.textContent = pdfDoc.numPages + (pdfDoc.numPages === 1 ? " page" : " pages");
+
+        for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+          if (myGen !== renderGeneration) return;
+          const page = await pdfDoc.getPage(pageNum);
+          const unscaled = page.getViewport({ scale: 1 });
+          const fitScale = (availableWidth / unscaled.width) * zoomMultiplier;
+          const viewport = page.getViewport({ scale: fitScale });
+
+          const card = document.createElement("div");
+          card.className = "pdf-page-card";
+          card.style.width = Math.round(viewport.width) + "px";
+
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.floor(viewport.width * dpr);
+          canvas.height = Math.floor(viewport.height * dpr);
+          canvas.style.width = Math.round(viewport.width) + "px";
+          canvas.style.height = Math.round(viewport.height) + "px";
+          card.appendChild(canvas);
+          pagesEl.appendChild(card);
+
+          const ctx = canvas.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+        }
+      }
+
+      zoomInBtn.addEventListener("click", function () {
+        zoomMultiplier = Math.min(2.25, +(zoomMultiplier + 0.25).toFixed(2));
+        renderAllPages();
+      });
+
+      zoomOutBtn.addEventListener("click", function () {
+        zoomMultiplier = Math.max(0.75, +(zoomMultiplier - 0.25).toFixed(2));
+        renderAllPages();
+      });
+
+      fetch(pdfUrl, { credentials: "same-origin" })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.arrayBuffer();
+        })
+        .then(function (buf) {
+          return window.pdfjsLib.getDocument({ data: buf }).promise;
+        })
+        .then(function (doc) {
+          pdfDoc = doc;
+          if (statusEl) statusEl.remove();
+          return renderAllPages();
+        })
+        .catch(function () {
+          showFallbackError("Unable to render this PDF inline right now.");
+        });
+    })();
+  </script>
+</body>
+</html>

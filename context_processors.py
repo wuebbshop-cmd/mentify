@@ -99,6 +99,7 @@ def site_context(request):
     user = getattr(request, "user", None)
     return {
         "PLATFORM_NAME": getattr(settings, "PLATFORM_NAME", "Mentify"),
+        "BLOG_ENABLED": getattr(settings, "BLOG_ENABLED", False),
         "PAYSTACK_PUBLIC_KEY": getattr(settings, "PAYSTACK_PUBLIC_KEY", ""),
         "SUPPORT_EMAIL": getattr(settings, "SUPPORT_EMAIL", "mentify@mlaudit.info"),
         "POSTHOG_API_KEY": getattr(settings, "POSTHOG_API_KEY", ""),

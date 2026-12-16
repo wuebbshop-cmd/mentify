@@ -40,6 +40,7 @@ urlpatterns = [
     path("terms/", views.prep_terms, name="terms"),
     path("privacy/", views.prep_privacy, name="privacy"),
     # Export Endpoints (PDF & DOCX)
+    path("pdf-viewer/", views.prep_pdf_viewer, name="pdf_viewer"),
     path("course/<str:course_code>/download-pack/", views.prep_download_course_pack, name="download_course_pack"),
     path("course/<str:course_code>/pdf/<str:public_id>/download/", views.prep_download_upstream_pdf, name="download_upstream_pdf"),
     path("topic/<str:topic_id>/download-pack/", views.prep_download_topic_course_pack, name="download_topic_course_pack"),

@@ -114,29 +114,31 @@ def sitemap(request):
         # A sitemap should remain available even if Prep migrations are pending.
         prep_pages = []
 
-    # Blog Hub Page
-    blog_hub = [{'loc': f"{base_url}/blog/", 'lastmod': today, 'changefreq': 'daily', 'priority': '0.9'}]
+    # Blog Hub Page & Published Blog Posts (only when BLOG_ENABLED is True)
+    from django.conf import settings
+    blog_enabled = getattr(settings, "BLOG_ENABLED", False)
+    blog_hub = [{'loc': f"{base_url}/blog/", 'lastmod': today, 'changefreq': 'daily', 'priority': '0.9'}] if blog_enabled else []
 
-    # Published Blog Posts
     blog_post_pages = []
-    try:
-        from blog.models import Post, Category
-        for post in Post.objects.filter(is_published=True).only("slug", "updated_at"):
-            blog_post_pages.append({
-                "loc": f"{base_url}/blog/{post.slug}/",
-                "lastmod": post.updated_at.date().isoformat(),
-                "changefreq": "weekly",
-                "priority": "0.8",
-            })
-        for cat in Category.objects.all().only("slug"):
-            blog_post_pages.append({
-                "loc": f"{base_url}/blog/category/{cat.slug}/",
-                "lastmod": today,
-                "changefreq": "weekly",
-                "priority": "0.7",
-            })
-    except Exception:
-        pass
+    if blog_enabled:
+        try:
+            from blog.models import Post, Category
+            for post in Post.objects.filter(is_published=True).only("slug", "updated_at"):
+                blog_post_pages.append({
+                    "loc": f"{base_url}/blog/{post.slug}/",
+                    "lastmod": post.updated_at.date().isoformat(),
+                    "changefreq": "weekly",
+                    "priority": "0.8",
+                })
+            for cat in Category.objects.all().only("slug"):
+                blog_post_pages.append({
+                    "loc": f"{base_url}/blog/category/{cat.slug}/",
+                    "lastmod": today,
+                    "changefreq": "weekly",
+                    "priority": "0.7",
+                })
+        except Exception:
+            pass
 
     # Active Cohorts
     cohort_pages = []
@@ -192,7 +194,6 @@ def robots_txt(request):
 
 User-agent: *
 Allow: /
-Allow: /blog/
 Allow: /courses/
 Allow: /prep/
 Allow: /prep/library/
@@ -253,13 +254,11 @@ def llms_txt(request):
 ## Core Offerings
 - Live Online Cohorts: Interactive coding courses with live instruction, code reviews, and personal guidance.
 - Course Catalog: Python, Machine Learning, Data Science, Web Development, and Computer Science.
-- Technical Blog: Practical tutorials, career advice, and deep dives authored by John Shivogo.
 - Code & Model Auditing: Machine learning code evaluation, model safety, and software quality assurance.
 - Mentify Prep Exam Engine: Course-anchored past papers, CAT revision, syllabus modules, interactive AI Study Tutor with image/PDF document upload support, verified step-by-step mathematical proofs, and document ingestion.
 
 ## Key Resources & Links
 - Homepage: {base_url}/
-- Blog Hub & Technical Articles: {base_url}/blog/
 - Course Catalog: {base_url}/courses/
 - Mentify Prep Workspace: {base_url}/prep/
 - Mentify Prep Public Study Library: {base_url}/prep/library/

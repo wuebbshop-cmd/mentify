@@ -4773,6 +4773,39 @@ def prep_download_topic_course_pack(request, topic_id):
 
 
 @login_required
+def prep_pdf_viewer(request):
+    """Lightweight PDF.js web viewer for guaranteed in-browser viewing on mobile (Android/iOS) and desktop."""
+    from urllib.parse import urlencode, urlparse, parse_qs, urlunparse
+
+    raw_src = request.GET.get("src", "").strip()
+    title = (request.GET.get("title") or "Course PDF").strip()[:160]
+
+    # Strictly allow only same-origin /prep/ paths to prevent open-redirect/SSRF abuse
+    parsed = urlparse(raw_src)
+    if parsed.scheme or parsed.netloc or not parsed.path.startswith("/prep/") or raw_src.startswith("//"):
+        messages.error(request, "Invalid PDF link.")
+        return redirect("prep:dashboard")
+
+    query = parse_qs(parsed.query, keep_blank_values=True)
+    download_query = {k: v for k, v in query.items() if k != "inline"}
+    inline_query = dict(download_query)
+    inline_query["inline"] = ["1"]
+
+    inline_src = urlunparse(("", "", parsed.path, "", urlencode(inline_query, doseq=True), ""))
+    download_src = urlunparse(("", "", parsed.path, "", urlencode(download_query, doseq=True), ""))
+
+    return render(
+        request,
+        "prep/pdf_viewer.html",
+        {
+            "pdf_title": title,
+            "inline_src": inline_src,
+            "download_src": download_src,
+        },
+    )
+
+
+@login_required
 def prep_download_upstream_pdf(request, course_code, public_id):
     """Download a single upstream PDF directly (not the whole ZIP archive)."""
     course = (
@@ -4812,8 +4845,10 @@ def prep_download_upstream_pdf(request, course_code, public_id):
         return redirect("prep:course_detail", course_code=course.code)
 
     clean_bytes = sanitize_pdf_metadata(raw_bytes, raw_title, course.code)
+    is_inline = str(request.GET.get("inline") or "").strip().lower() in {"1", "true", "yes"}
+    disposition = "inline" if is_inline else "attachment"
     response = HttpResponse(clean_bytes, content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Content-Disposition"] = f'{disposition}; filename="{filename}"'
     response["Content-Length"] = len(clean_bytes)
     response["Cache-Control"] = "public, max-age=86400"
     return response
@@ -4866,8 +4901,10 @@ def prep_download_document(request, doc_id):
         download_filename += ".pdf"
 
     # 4. Stream response with zero external trace
+    is_inline = str(request.GET.get("inline") or "").strip().lower() in {"1", "true", "yes"}
+    disposition = "inline" if is_inline else "attachment"
     response = HttpResponse(file_bytes, content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="{download_filename}"'
+    response["Content-Disposition"] = f'{disposition}; filename="{download_filename}"'
     response["Content-Length"] = len(file_bytes)
     response["Cache-Control"] = "private, no-transform, max-age=3600"
     return response

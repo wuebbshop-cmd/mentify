@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F, Q
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -18,12 +18,18 @@ from .models import Category, Post
 logger = logging.getLogger(__name__)
 
 
+def _require_blog_enabled():
+    if not getattr(settings, "BLOG_ENABLED", False):
+        raise Http404("Blog is currently unavailable.")
+
+
 def _is_tutor_or_admin(user):
     return user.is_authenticated and (user.role in ("tutor", "admin") or user.is_staff or user.is_superuser)
 
 
 def blog_index(request):
     """Public Blog Hub: Hero featured post, search, category filter, article grid."""
+    _require_blog_enabled()
     q = request.GET.get("q", "").strip()
     category_slug = request.GET.get("category", "").strip()
 
@@ -68,6 +74,7 @@ def blog_index(request):
 
 def post_detail(request, slug):
     """Single Blog Article Reader view."""
+    _require_blog_enabled()
     post = get_object_or_404(Post, slug=slug)
 
     # If post is draft, only author or admin can view preview
@@ -102,6 +109,7 @@ def post_detail(request, slug):
 
 def category_detail(request, slug):
     """Articles archive for a specific Category."""
+    _require_blog_enabled()
     category = get_object_or_404(Category, slug=slug)
     posts = Post.objects.filter(category=category, is_published=True).order_by("-published_at")
 
@@ -123,6 +131,7 @@ def category_detail(request, slug):
 @login_required
 def tutor_blog_manage(request):
     """Tutor & Admin Blog Management Dashboard."""
+    _require_blog_enabled()
     if not _is_tutor_or_admin(request.user):
         messages.error(request, "Access restricted to tutors and admins.")
         return redirect("accounts:dashboard")

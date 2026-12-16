@@ -818,6 +818,12 @@
     justify-content: center;
     flex-shrink: 0;
   }
+  .course-pdf-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
   @media (max-width: 640px) {
     .course-study-tab-btn {
       padding: 10px 14px;
@@ -826,8 +832,12 @@
     .course-pdf-row {
       padding: 12px 14px;
     }
-    .course-pdf-download-btn {
+    .course-pdf-actions {
       width: 100%;
+    }
+    .course-pdf-view-btn,
+    .course-pdf-download-btn {
+      flex: 1;
       justify-content: center;
     }
   }
@@ -1076,16 +1086,26 @@
             </div>
           </div>
         </div>
-        <a href="{{ doc.download_url|default:doc.cdn_url }}"
-           target="_blank"
-           rel="noopener noreferrer"
-           download="{{ doc.download_filename }}"
-           onclick="handleDocumentDownload('{{ doc.title|escapejs }}')"
-           class="btn btn-primary btn-sm course-pdf-download-btn"
-           style="white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
-          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-          <span>Download PDF</span>
-        </a>
+        <div class="course-pdf-actions">
+          <a href="{% url 'prep:pdf_viewer' %}?src={{ doc.download_url|default:doc.cdn_url|urlencode }}&title={{ doc.title|urlencode }}"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="btn btn-outline btn-sm course-pdf-view-btn"
+             style="white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <span>View PDF</span>
+          </a>
+          <a href="{{ doc.download_url|default:doc.cdn_url }}"
+             target="_blank"
+             rel="noopener noreferrer"
+             download="{{ doc.download_filename }}"
+             onclick="handleDocumentDownload('{{ doc.title|escapejs }}')"
+             class="btn btn-primary btn-sm course-pdf-download-btn"
+             style="white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>Download PDF</span>
+          </a>
+        </div>
       </div>
       {% endfor %}
     </div>

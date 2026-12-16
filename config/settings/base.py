@@ -282,6 +282,7 @@ BUNNY_TOKEN_AUTH_KEY = os.environ.get("BUNNY_TOKEN_AUTH_KEY", "")  # for signed 
 
 # ─── Platform ────────────────────────────────────────────────────────────────
 PLATFORM_NAME = os.environ.get("PLATFORM_NAME", "Mentify")
+BLOG_ENABLED = os.environ.get("BLOG_ENABLED", "0").strip().lower() in {"1", "true", "yes", "on"}
 PRIMARY_DOMAIN = os.environ.get("PRIMARY_DOMAIN", "mentify.study")
 REDIRECT_DOMAINS = set(
     filter(
