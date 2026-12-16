@@ -398,3 +398,35 @@ def _sync_course_pdfs_from_upstream_inner(course: PrepCourse, max_docs: int = 15
         cache.delete(f"prep_course_pdf_docs_{course.pk}")
 
     return created_documents
+
+
+def trigger_background_course_pdf_sync(course: PrepCourse) -> bool:
+    """
+    Non-blocking background sync: queues a daemon thread to save a course's upstream PDFs
+    into Cloudflare R2 / PrepDocument if none exist yet, without slowing down page loads.
+    """
+    if not course or not getattr(course, "pk", None):
+        return False
+
+    queued_key = f"prep_bg_sync_queued_{course.pk}"
+    lock_key = f"prep_upstream_sync_lock_{course.pk}"
+    if cache.get(queued_key) or cache.get(lock_key):
+        return False
+
+    # Cooldown so rapid page refreshes don't spawn repeated threads
+    cache.set(queued_key, True, 300)
+
+    import threading
+    from django.db import close_old_connections
+
+    def _worker() -> None:
+        close_old_connections()
+        try:
+            sync_course_pdfs_from_upstream(course)
+        except Exception as exc:
+            logger.warning("Background course PDF sync failed for %s: %s", course.code, exc)
+        finally:
+            close_old_connections()
+
+    threading.Thread(target=_worker, name=f"prep-pdf-sync-{course.pk}", daemon=True).start()
+    return True

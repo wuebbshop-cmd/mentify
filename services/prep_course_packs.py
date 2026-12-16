@@ -54,8 +54,16 @@ def get_course_pdf_documents(course: PrepCourse) -> list[dict[str, Any]]:
     """
     Retrieve all available original PDF documents for a course.
     Returns a structured list with clean titles, categories, sizes, and stealth download URLs.
-    If no documents exist in DB yet, checks upstream catalog so the download button is visible.
+    If no documents exist in DB yet, triggers a non-blocking background sync to Cloudflare R2
+    and returns cached upstream catalog items immediately.
     """
+    from django.core.cache import cache
+
+    docs_cache_key = f"prep_course_pdf_docs_{course.pk}"
+    cached_docs = cache.get(docs_cache_key)
+    if cached_docs is not None:
+        return cached_docs
+
     docs = list(
         PrepDocument.objects.filter(course=course)
         .exclude(file="")
@@ -109,11 +117,17 @@ def get_course_pdf_documents(course: PrepCourse) -> list[dict[str, Any]]:
                 "is_upstream": False,
             })
 
+        cache.set(docs_cache_key, results, 3600)
         return results
 
-    # Fallback: check upstream catalog if no DB documents exist yet
+    # Fallback: trigger non-blocking background sync to Cloudflare R2 and return upstream catalog immediately
     try:
-        from services.prep_external_pack_service import find_upstream_unit_by_code, get_upstream_unit_pdfs
+        from services.prep_external_pack_service import (
+            find_upstream_unit_by_code,
+            get_upstream_unit_pdfs,
+            trigger_background_course_pdf_sync,
+        )
+        trigger_background_course_pdf_sync(course)
         unit = find_upstream_unit_by_code(course.code)
         if unit:
             upstream_pdfs = get_upstream_unit_pdfs(unit.get("id"), unit_slug=unit.get("slug", ""))

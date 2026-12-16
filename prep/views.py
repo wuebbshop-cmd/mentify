@@ -4824,7 +4824,11 @@ def prep_download_upstream_pdf(request, course_code, public_id):
         get_upstream_unit_pdfs,
         sanitize_filename,
         sanitize_pdf_metadata,
+        trigger_background_course_pdf_sync,
     )
+
+    # Ensure course PDFs are persisted to Cloudflare R2 in the background
+    trigger_background_course_pdf_sync(course)
 
     unit = find_upstream_unit_by_code(course.code)
     if not unit:
