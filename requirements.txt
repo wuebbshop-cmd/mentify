@@ -19,3 +19,4 @@ fsrs>=6.0.0
 httpx>=0.28.1
 googlenewsdecoder>=0.2.2
 boto3>=1.35.0
+django-unfold>=0.91.0

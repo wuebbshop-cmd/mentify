@@ -1,0 +1,80 @@
+{% extends "prep/base_prep.html" %}
+
+{% block title %}Support Mentify Prep — Keep Course PDFs Free{% endblock %}
+
+{% block content %}
+<div style="max-width: 760px; margin: 0 auto; padding: 12px 0 40px;">
+  <div style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg, 14px); padding: 28px 26px; box-shadow: var(--shadow-sm);">
+    <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(15, 118, 110, 0.1); color: var(--green); font-size: 0.78rem; font-weight: 700; margin-bottom: 12px;">
+      <span>♥</span> Community Support
+    </div>
+    <h1 style="font-size: 1.55rem; font-weight: 800; margin: 0 0 8px; color: var(--text);">Keep Mentify Prep Free for Students</h1>
+    <p style="color: var(--text-muted); font-size: 0.94rem; line-height: 1.6; margin: 0 0 22px;">
+      All lecture notes, past papers, and in-browser PDF viewing on Mentify Prep are <strong>100% free</strong>.
+      If these materials saved you time or helped you prepare for exams, consider chipping in to help cover cloud PDF hosting, fast downloads, and adding more courses.
+    </p>
+
+    {% if is_supporter %}
+    <div style="margin-bottom: 20px; padding: 12px 14px; border-radius: 10px; background: rgba(15, 118, 110, 0.08); border: 1px solid rgba(15, 118, 110, 0.28); color: var(--text); font-size: 0.88rem;">
+      <strong>♥ Thank you for being a Mentify Prep Supporter!</strong> Your past contribution helps keep free study PDFs online.
+    </div>
+    {% endif %}
+
+    <!-- One-tap preset donation buttons -->
+    <div style="margin-bottom: 18px;">
+      <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px;">
+        Quick Support via M-Pesa or Card
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px;">
+        {% for amt in preset_amounts %}
+        <form method="post" action="{% url 'prep:initiate_payment' %}" style="margin: 0;">
+          {% csrf_token %}
+          <input type="hidden" name="package" value="donation">
+          <input type="hidden" name="donation_amount" value="{{ amt }}">
+          <input type="hidden" name="next" value="{% url 'prep:support' %}">
+          <button type="submit" class="btn btn-outline" style="width: 100%; padding: 12px 10px; font-weight: 700; font-size: 0.95rem; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px;">
+            <span>KES {{ amt }}</span>
+            <span style="font-size: 0.72rem; font-weight: 500; color: var(--text-muted);">
+              {% if amt == 50 %}Buy a coffee{% elif amt == 100 %}Server boost{% elif amt == 250 %}Course hosting{% else %}Champion{% endif %}
+            </span>
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Custom amount form -->
+    <form method="post" action="{% url 'prep:initiate_payment' %}" style="padding-top: 16px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+      {% csrf_token %}
+      <input type="hidden" name="package" value="donation">
+      <input type="hidden" name="next" value="{% url 'prep:support' %}">
+      <div style="flex: 1; min-width: 180px;">
+        <label for="donation-custom-amt" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Or enter a custom amount (KES, min 20)</label>
+        <input id="donation-custom-amt" type="number" name="donation_amount" min="20" max="100000" step="10" value="100" required
+               style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 0.95rem;">
+      </div>
+      <button type="submit" class="btn btn-primary" style="padding: 11px 20px; font-weight: 700; border-radius: 8px; white-space: nowrap;">
+        ♥ Donate via M-Pesa / Card
+      </button>
+    </form>
+
+    <div style="margin-top: 16px; font-size: 0.78rem; color: var(--text-muted);">
+      100% voluntary — course notes and past papers always remain free whether you donate or not.
+    </div>
+  </div>
+
+  {% if recent_donations %}
+  <div style="margin-top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg, 14px); padding: 20px 24px;">
+    <h2 style="font-size: 1rem; font-weight: 700; margin: 0 0 12px; color: var(--text);">Your Support History</h2>
+    <div style="display: flex; flex-direction: column; gap: 8px;">
+      {% for tx in recent_donations %}
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.85rem; padding: 8px 0; border-bottom: 1px solid var(--border);">
+        <span style="color: var(--text); font-weight: 600;">{{ tx.description }}</span>
+        <span style="color: var(--text-muted); white-space: nowrap;">{{ tx.created_at|date:"M d, Y" }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

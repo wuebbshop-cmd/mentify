@@ -3138,17 +3138,57 @@ TOPUP_RATE_KES_PER_CREDIT = 1.5
 TOPUP_MIN_CREDITS = 10
 
 
+@login_required
+def prep_support(request):
+    """Voluntary community support / donation page for free PDF access."""
+    wallet = PrepWallet.get_or_create_wallet(request.user)
+    recent_donations = PrepTransaction.objects.filter(
+        wallet=wallet,
+        action_type="donation",
+    ).order_by("-created_at")[:5]
+    return render(
+        request,
+        "prep/support.html",
+        {
+            "active_tab": "support",
+            "user_credits": get_available_credits(wallet),
+            "preset_amounts": [50, 100, 250, 500],
+            "recent_donations": recent_donations,
+            "is_supporter": recent_donations.exists(),
+        },
+    )
+
+
 @never_cache
 @login_required
 def prep_initiate_payment(request):
-    """Initiate M-Pesa / Paystack payment for credits or monthly exam plan."""
+    """Initiate M-Pesa / Paystack payment for credits, monthly exam plan, or voluntary support donation."""
     if request.method != "POST":
         return redirect("prep:billing")
 
     package_key = request.POST.get("package", "topup_custom")
+    raw_next = (request.POST.get("next") or "").strip()
+    safe_next = raw_next if raw_next.startswith("/prep/") and not raw_next.startswith("//") else ""
 
+    # ── Voluntary donation to support free PDF hosting ─────────────────────────
+    if package_key == "donation":
+        try:
+            donation_kes = int(request.POST.get("donation_amount", 0))
+        except (ValueError, TypeError):
+            messages.error(request, "Please enter a valid donation amount in KES.")
+            return redirect(safe_next or "prep:support")
+        if donation_kes < 20 or donation_kes > 100000:
+            messages.error(request, "Donations must be between KES 20 and KES 100,000.")
+            return redirect(safe_next or "prep:support")
+        package = {
+            "name": f"Mentify Prep Support (KES {donation_kes})",
+            "price_kes": donation_kes,
+            "credits": 0,
+            "type": "donation",
+        }
+        reference = f"DONATE-{uuid.uuid4().hex[:12].upper()}"
     # ── Dynamic custom top-up (open to all plans) ──────────────────────────────
-    if package_key == "topup_custom":
+    elif package_key == "topup_custom":
         try:
             credit_amount = int(request.POST.get("credit_amount", 0))
         except (ValueError, TypeError):
@@ -3164,13 +3204,14 @@ def prep_initiate_payment(request):
             "credits": credit_amount,
             "type": "topup",
         }
+        reference = f"PREP-{uuid.uuid4().hex[:12].upper()}"
     else:
         package = PREP_PACKAGES.get(package_key)
         if not package:
             messages.error(request, "Invalid payment package selected.")
             return redirect("prep:billing")
+        reference = f"PREP-{uuid.uuid4().hex[:12].upper()}"
 
-    reference = f"PREP-{uuid.uuid4().hex[:12].upper()}"
     amount_cents = package["price_kes"] * 100
     callback_url = request.build_absolute_uri(reverse("prep:payment_callback"))
 
@@ -3182,6 +3223,7 @@ def prep_initiate_payment(request):
         "credits": package["credits"],
         "package_type": package["type"],
         "plan_id": package.get("plan_id"),
+        "next_url": safe_next,
         "scope": "prep",
     }
 
@@ -3241,7 +3283,28 @@ def prep_payment_callback(request):
         package_name = metadata.get("package_name", "Credit Top-Up")
         package_type = metadata.get("package_type", "topup")
         plan_id = metadata.get("plan_id")
+        next_url = str(metadata.get("next_url") or "").strip()
         amount_kes = data.get("amount", 0) // 100
+
+        if package_type == "donation":
+            with transaction.atomic():
+                wallet = PrepWallet.get_or_create_wallet(request.user)
+                if not PrepTransaction.objects.filter(reference_code=reference).exists():
+                    PrepTransaction.objects.create(
+                        wallet=wallet,
+                        amount=0,
+                        action_type="donation",
+                        reference_code=reference,
+                        description=f"Community Support Donation (KES {amount_kes}) via Paystack/M-Pesa",
+                        metadata={"donation": True, "amount_kes": amount_kes},
+                    )
+            messages.success(
+                request,
+                f"Thank you for supporting Mentify Prep with KES {amount_kes}! Your contribution helps keep course PDFs free for everyone.",
+            )
+            if next_url.startswith("/prep/") and not next_url.startswith("//"):
+                return redirect(next_url)
+            return redirect("prep:support")
 
         with transaction.atomic():
             wallet = PrepWallet.get_or_create_wallet(request.user)

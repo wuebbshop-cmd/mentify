@@ -1,34 +1,19 @@
 # Remaining Course Note Display Worklist
 
-**Audit time:** 2026-11-11 23:38 EAT  
-**Scope:** Active courses and topics in the local database. Courses and topics with all three validated, current note levels are deliberately omitted.
-**Method:** Read-only cache audit. A level is counted as displayable only when it has the current validation marker, source signature, course profile version, topic rule version and non-empty content. No cache record, job or question was changed.
+**Audit time:** 2026-12-03 22:14 EAT  
+**Scope:** Active courses and topics in the configured MySQL database. Courses and topics with all three validated, current note levels are deliberately omitted.
+**Method:** Read-only cache audit. A level is counted as displayable only when it has the current validation marker, source signature, course profile version, topic rule version and non-empty content. The audit itself does not mutate cache records, jobs or questions.
 
 ## Summary
 
 - Active courses checked: **26**
 - Active topics checked: **220**
-- Topics complete at all three levels: **133**
-- Remaining topics: **87**
-- Displayable note levels: **399** of **660**
-- Remaining note levels: **261**
+- Topics complete at all three levels: **143**
+- Remaining topics: **77**
+- Displayable note levels: **429** of **660**
+- Remaining note levels: **231**
 
 ## Remaining Courses and Topics
-
-### SMA 200 - CALCULUS 2
-
-| Topic | Note levels still required |
-|---|---|
-| Integration Of Functions Using Basic Formulae | Level 1, Level 2, Level 3 |
-| Integration Using Substitutions | Level 1, Level 2, Level 3 |
-| Integration By Parts | Level 1, Level 2, Level 3 |
-| Integration Using Trigonometric Identities | Level 1, Level 2, Level 3 |
-| Integration Using Partial Fractions | Level 1, Level 2, Level 3 |
-| Area Under A Curve | Level 1, Level 2, Level 3 |
-| Improper Integrals | Level 1, Level 2, Level 3 |
-| Length Of Arc Of A Curve | Level 1, Level 2, Level 3 |
-| Volume And Surface Area Of Solids Of Revolution | Level 1, Level 2, Level 3 |
-| Numerical Integration (Trapezoidal And Simpsons Rules) | Level 1, Level 2, Level 3 |
 
 ### SMA 230 - VECTOR ANALYSIS
 

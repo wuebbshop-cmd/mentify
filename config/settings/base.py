@@ -21,6 +21,8 @@ ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(","
 
 # ─── Applications ─────────────────────────────────────────────────────────────
 INSTALLED_APPS = [
+    # Modern Admin Theme (must come before django.contrib.admin)
+    "unfold",
     # Django built-ins
     "django.contrib.admin",
     "django.contrib.auth",
@@ -283,6 +285,31 @@ BUNNY_TOKEN_AUTH_KEY = os.environ.get("BUNNY_TOKEN_AUTH_KEY", "")  # for signed 
 # ─── Platform ────────────────────────────────────────────────────────────────
 PLATFORM_NAME = os.environ.get("PLATFORM_NAME", "Mentify")
 BLOG_ENABLED = os.environ.get("BLOG_ENABLED", "0").strip().lower() in {"1", "true", "yes", "on"}
+
+# ─── Django Unfold Admin Theme ────────────────────────────────────────────────
+UNFOLD = {
+    "SITE_TITLE": f"{PLATFORM_NAME} Admin",
+    "SITE_HEADER": f"{PLATFORM_NAME} Administration",
+    "SITE_SUBHEADER": "Tech School & Mentify Prep",
+    "SITE_URL": "/",
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "COLORS": {
+        "primary": {
+            "50": "240 253 250",
+            "100": "204 251 241",
+            "200": "153 246 228",
+            "300": "94 234 212",
+            "400": "45 212 191",
+            "500": "20 184 166",
+            "600": "15 118 110",
+            "700": "17 94 89",
+            "800": "19 78 74",
+            "900": "19 78 74",
+            "950": "4 47 46",
+        },
+    },
+}
 PRIMARY_DOMAIN = os.environ.get("PRIMARY_DOMAIN", "mentify.study")
 REDIRECT_DOMAINS = set(
     filter(

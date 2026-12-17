@@ -93,13 +93,13 @@ def main() -> None:
     add("")
     add(f"**Audit time:** {stamp}  ")
     add(
-        "**Scope:** Active courses and topics in the local database. Courses and topics with all "
+        "**Scope:** Active courses and topics in the configured MySQL database. Courses and topics with all "
         "three validated, current note levels are deliberately omitted."
     )
     add(
         "**Method:** Read-only cache audit. A level is counted as displayable only when it has "
         "the current validation marker, source signature, course profile version, topic rule "
-        "version and non-empty content. No cache record, job or question was changed."
+        "version and non-empty content. The audit itself does not mutate cache records, jobs or questions."
     )
     add("")
     add("## Summary")
