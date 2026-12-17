@@ -286,21 +286,77 @@
   // Fix 5: Chemical structure detection includes language-json blocks with "smiles".
   // ─────────────────────────────────────────────────────────────────────────────
 
+  function latexToUnicodeForMermaid(str) {
+    if (!str) return '';
+    var s = String(str);
+    s = s.replace(/\$\$/g, '').replace(/\$/g, '');
+    s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)');
+    s = s.replace(/\\sqrt\{([^{}]+)\}/g, '√($1)');
+    var map = {
+      '\\\\Delta': 'Δ', '\\\\delta': 'δ', '\\\\alpha': 'α', '\\\\beta': 'β',
+      '\\\\gamma': 'γ', '\\\\theta': 'θ', '\\\\lambda': 'λ', '\\\\mu': 'μ',
+      '\\\\pi': 'π', '\\\\sigma': 'σ', '\\\\omega': 'ω', '\\\\Omega': 'Ω',
+      '\\\\rightarrow': '→', '\\\\to': '→', '\\\\leftarrow': '←',
+      '\\\\leftrightarrow': '↔', '\\\\Rightarrow': '⇒', '\\\\le': '≤',
+      '\\\\leq': '≤', '\\\\ge': '≥', '\\\\geq': '≥', '\\\\ne': '≠',
+      '\\\\neq': '≠', '\\\\approx': '≈', '\\\\times': '×', '\\\\cdot': '·',
+      '\\\\pm': '±', '\\\\infty': '∞', '\\\\degree': '°', '\\\\circ': '°'
+    };
+    for (var k in map) {
+      s = s.replace(new RegExp(k + '(?![a-zA-Z])', 'g'), map[k]);
+    }
+    s = s.replace(/\^2\b/g, '²').replace(/\^3\b/g, '³');
+    return s;
+  }
+
   function sanitizeMermaidCode(rawText) {
     if (!rawText) return '';
     var text = rawText.trim();
 
     // Strip HTML <br> tags (breaks Mermaid mindmaps and node lexers)
     text = text.replace(/<br\s*\/?>/gi, ' ');
+    text = latexToUnicodeForMermaid(text);
 
-    // Normalize mindmap root syntax: root((Label))
-    text = text.replace(/root\(\((.*?)\)\)/gi, function(m, p1) {
-      return 'root((' + p1.replace(/[()]/g, '').trim() + '))';
+    // Mindmap-specific normalization: prevent "Enthalpy (H = U + PV)" from being parsed as id(label)
+    if (/^mindmap\b/i.test(text)) {
+      var mLines = text.replace(/\t/g, '  ').split('\n');
+      var outLines = ['mindmap'];
+      for (var i = 1; i < mLines.length; i++) {
+        var rawLine = mLines[i];
+        var trimmed = rawLine.trim();
+        if (!trimmed || /^mindmap\b/i.test(trimmed)) continue;
+        var indentMatch = rawLine.match(/^(\s*)/);
+        var indent = indentMatch ? indentMatch[1] : '  ';
+        if (indent.length < 2) indent = '  ';
+        // Strip accidental markdown list bullets (- or *)
+        trimmed = trimmed.replace(/^[-*•]\s+/, '');
+        if (/^root\(\(.*\)\)$/i.test(trimmed) || /^root\(.*\)$/i.test(trimmed)) {
+          var rootLabel = trimmed.replace(/^root\(+|\)+$/gi, '').replace(/^"+|"+$/g, '').replace(/[()]/g, '').trim();
+          outLines.push(indent + 'root(("' + rootLabel.replace(/"/g, "'") + '"))');
+          continue;
+        }
+        // Keep explicit safe id["label"] if id is a single token without spaces
+        var explicitQuoted = trimmed.match(/^([a-zA-Z0-9_]+)\["([\s\S]+)"\]$/);
+        if (explicitQuoted) {
+          outLines.push(indent + explicitQuoted[1] + '["' + explicitQuoted[2].replace(/"/g, "'").trim() + '"]');
+          continue;
+        }
+        // Strip outer quotes if already wrapped, then emit safe node syntax: mm{i}["full label"]
+        var cleanLabel = trimmed.replace(/^"+|"+$/g, '').replace(/"/g, "'").trim();
+        outLines.push(indent + 'mm' + i + '["' + cleanLabel + '"]');
+      }
+      return outLines.join('\n');
+    }
+
+    // Flowchart/graph normalization: quote unquoted edge labels |...| with spaces/symbols
+    text = text.replace(/\|(?!")([^|\n]+?)\|/g, function(m, label) {
+      var cleanEdge = label.replace(/"/g, "'").trim();
+      return '|"' + cleanEdge + '"|';
     });
 
-    // Auto-quote rectangle node labels containing math chars, punctuation, or parens
+    // Auto-quote rectangle node labels containing spaces, math chars, punctuation, or parens
     text = text.replace(/(\b[a-zA-Z0-9_]+)\[(?!")([^\]\n]+?)\]/g, function(m, id, label) {
-      if (/[+\-*\/^=<>(){},:;?]/.test(label)) {
+      if (/[\s+\-*\/^=<>(){},:;?!%&$#']/.test(label)) {
         return id + '["' + label.replace(/"/g, "'").trim() + '"]';
       }
       return m;
@@ -308,7 +364,7 @@
 
     // Auto-quote diamond labels: A{Is x > 0?} -> A{"Is x > 0?"}
     text = text.replace(/(\b[a-zA-Z0-9_]+)\{(?!")([^}\n]+?)\}/g, function(m, id, label) {
-      if (/[+\-*\/^=<>()[\]:;?]/.test(label)) {
+      if (/[\s+\-*\/^=<>()[\]:;?!%&$#']/.test(label)) {
         return id + '{"' + label.replace(/"/g, "'").trim() + '"}';
       }
       return m;
@@ -317,7 +373,7 @@
     // Auto-quote rounded nodes: A(x^2 + y^2 = r^2) -> A("x^2 + y^2 = r^2")
     // Skip if it is double parens ((...)) e.g. circle/mindmap node
     text = text.replace(/(\b[a-zA-Z0-9_]+)\((?!\()((?!\")[^)\n]+?)\)/g, function(m, id, label) {
-      if (/[+\-*\/^=<>\[\]{}:;?]/.test(label)) {
+      if (/[\s+\-*\/^=<>\[\]{}:;?!%&$#']/.test(label)) {
         return id + '("' + label.replace(/"/g, "'").trim() + '")';
       }
       return m;
@@ -640,8 +696,11 @@
           if (!rawJson) continue;
 
           var cfg = null;
-          try { cfg = JSON.parse(rawJson); } catch(e) {
-            var m = rawJson.match(/\{[\s\S]*\}/);
+          var cleanedJson = rawJson
+            .replace(/\/\/[^\n]*/g, '')
+            .replace(/,\s*([}\]])/g, '$1');
+          try { cfg = JSON.parse(cleanedJson); } catch(e) {
+            var m = cleanedJson.match(/\{[\s\S]*\}/);
             if (m) try { cfg = JSON.parse(m[0]); } catch(e2) {}
           }
           if (!cfg) continue;

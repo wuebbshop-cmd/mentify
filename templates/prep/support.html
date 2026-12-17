@@ -29,8 +29,8 @@
         {% for amt in preset_amounts %}
         <form method="post" action="{% url 'prep:initiate_payment' %}" style="margin: 0;">
           {% csrf_token %}
-          <input type="hidden" name="package" value="donation">
-          <input type="hidden" name="donation_amount" value="{{ amt }}">
+          <input type="hidden" name="package" value="supporter_pass">
+          <input type="hidden" name="support_amount" value="{{ amt }}">
           <input type="hidden" name="next" value="{% url 'prep:support' %}">
           <button type="submit" class="btn btn-outline" style="width: 100%; padding: 12px 10px; font-weight: 700; font-size: 0.95rem; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px;">
             <span>KES {{ amt }}</span>
@@ -46,20 +46,20 @@
     <!-- Custom amount form -->
     <form method="post" action="{% url 'prep:initiate_payment' %}" style="padding-top: 16px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
       {% csrf_token %}
-      <input type="hidden" name="package" value="donation">
+      <input type="hidden" name="package" value="supporter_pass">
       <input type="hidden" name="next" value="{% url 'prep:support' %}">
       <div style="flex: 1; min-width: 180px;">
         <label for="donation-custom-amt" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Or enter a custom amount (KES, min 20)</label>
-        <input id="donation-custom-amt" type="number" name="donation_amount" min="20" max="100000" step="10" value="100" required
+        <input id="donation-custom-amt" type="number" name="support_amount" min="20" max="100000" step="10" value="100" required
                style="width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 0.95rem;">
       </div>
       <button type="submit" class="btn btn-primary" style="padding: 11px 20px; font-weight: 700; border-radius: 8px; white-space: nowrap;">
-        ♥ Donate via M-Pesa / Card
+        ♥ Support via M-Pesa / Card
       </button>
     </form>
 
     <div style="margin-top: 16px; font-size: 0.78rem; color: var(--text-muted);">
-      100% voluntary — course notes and past papers always remain free whether you donate or not.
+      100% voluntary — course notes and past papers always remain free whether you contribute or not.
     </div>
   </div>
 

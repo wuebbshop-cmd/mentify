@@ -1239,10 +1239,12 @@ def prep_course_detail(request, course_code):
         })
 
     pending_documents = []
-    # Documents under review should ONLY be visible to the user who uploaded them (or staff/admin)
-    pending_docs_qs = course.documents.filter(stage__in=["stage_1", "stage_2"]).order_by("-created_at")
-    if not request.user.is_staff:
-        pending_docs_qs = pending_docs_qs.filter(user=request.user)
+    # Never expose sourced (user=None) or other students' documents on the course page
+    pending_docs_qs = course.documents.filter(
+        user=request.user,
+        user__isnull=False,
+        stage__in=["stage_1", "stage_2"],
+    ).order_by("-created_at")
 
     for d in pending_docs_qs:
         document_data = {
@@ -3140,11 +3142,11 @@ TOPUP_MIN_CREDITS = 10
 
 @login_required
 def prep_support(request):
-    """Voluntary community support / donation page for free PDF access."""
+    """Voluntary supporter contribution page for keeping free PDFs hosted and fast."""
     wallet = PrepWallet.get_or_create_wallet(request.user)
     recent_donations = PrepTransaction.objects.filter(
         wallet=wallet,
-        action_type="donation",
+        action_type__in=["supporter_pass", "donation"],
     ).order_by("-created_at")[:5]
     return render(
         request,
@@ -3162,7 +3164,7 @@ def prep_support(request):
 @never_cache
 @login_required
 def prep_initiate_payment(request):
-    """Initiate M-Pesa / Paystack payment for credits, monthly exam plan, or voluntary support donation."""
+    """Initiate M-Pesa / Paystack payment for credits, monthly exam plan, or supporter contribution."""
     if request.method != "POST":
         return redirect("prep:billing")
 
@@ -3170,23 +3172,23 @@ def prep_initiate_payment(request):
     raw_next = (request.POST.get("next") or "").strip()
     safe_next = raw_next if raw_next.startswith("/prep/") and not raw_next.startswith("//") else ""
 
-    # ── Voluntary donation to support free PDF hosting ─────────────────────────
-    if package_key == "donation":
+    # ── Voluntary supporter contribution for free PDF hosting ──────────────────
+    if package_key in {"supporter_pass", "donation"}:
         try:
-            donation_kes = int(request.POST.get("donation_amount", 0))
+            support_kes = int(request.POST.get("donation_amount") or request.POST.get("support_amount") or 0)
         except (ValueError, TypeError):
-            messages.error(request, "Please enter a valid donation amount in KES.")
+            messages.error(request, "Please enter a valid support amount in KES.")
             return redirect(safe_next or "prep:support")
-        if donation_kes < 20 or donation_kes > 100000:
-            messages.error(request, "Donations must be between KES 20 and KES 100,000.")
+        if support_kes < 20 or support_kes > 100000:
+            messages.error(request, "Support contributions must be between KES 20 and KES 100,000.")
             return redirect(safe_next or "prep:support")
         package = {
-            "name": f"Mentify Prep Support (KES {donation_kes})",
-            "price_kes": donation_kes,
+            "name": f"Mentify Prep Hosting Support (KES {support_kes})",
+            "price_kes": support_kes,
             "credits": 0,
-            "type": "donation",
+            "type": "supporter_pass",
         }
-        reference = f"DONATE-{uuid.uuid4().hex[:12].upper()}"
+        reference = f"SUPP-{uuid.uuid4().hex[:12].upper()}"
     # ── Dynamic custom top-up (open to all plans) ──────────────────────────────
     elif package_key == "topup_custom":
         try:
@@ -3286,21 +3288,21 @@ def prep_payment_callback(request):
         next_url = str(metadata.get("next_url") or "").strip()
         amount_kes = data.get("amount", 0) // 100
 
-        if package_type == "donation":
+        if package_type in {"supporter_pass", "donation"}:
             with transaction.atomic():
                 wallet = PrepWallet.get_or_create_wallet(request.user)
                 if not PrepTransaction.objects.filter(reference_code=reference).exists():
                     PrepTransaction.objects.create(
                         wallet=wallet,
                         amount=0,
-                        action_type="donation",
+                        action_type="supporter_pass",
                         reference_code=reference,
-                        description=f"Community Support Donation (KES {amount_kes}) via Paystack/M-Pesa",
-                        metadata={"donation": True, "amount_kes": amount_kes},
+                        description=f"Mentify Prep Hosting Support (KES {amount_kes}) via Paystack/M-Pesa",
+                        metadata={"supporter_pass": True, "amount_kes": amount_kes},
                     )
             messages.success(
                 request,
-                f"Thank you for supporting Mentify Prep with KES {amount_kes}! Your contribution helps keep course PDFs free for everyone.",
+                f"Thank you for supporting Mentify Prep with KES {amount_kes}! Your contribution helps keep course PDFs fast and accessible.",
             )
             if next_url.startswith("/prep/") and not next_url.startswith("//"):
                 return redirect(next_url)
